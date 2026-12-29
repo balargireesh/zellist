@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zellist CRM</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{--sun:#F9D00C;--ink:#2A2F35;--ink2:#3A4149;--text:#22272C;--mute:#626B74;--line:#DDE1E5;--bg:#F1F3F5;--card:#fff;--red:#B3261E;--green:#1D7A46;--blue:#24599C}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 Archivo,system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+h1,h2,h3{margin:0;line-height:1.15}
+h1{font-size:28px;font-weight:750;font-stretch:112%}
+h2{font-size:17px;font-weight:700}
+a{color:var(--blue)}
+.mute{color:var(--mute)}.small{font-size:13px}.num{font-variant-numeric:tabular-nums}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:9px 14px;font-weight:600;min-height:40px}
+.btn:hover{border-color:var(--ink)}
+.btn.main{background:var(--sun);border-color:var(--sun)}
+.btn.main:hover{background:#EBC300}
+.btn.danger{color:var(--red)}
+.btn:disabled{opacity:.55;cursor:wait}
+.link{background:none;border:0;padding:4px 0;color:var(--blue);font-weight:600;text-align:left}
+
+#shell{display:grid;grid-template-columns:216px 1fr;min-height:100vh}
+nav{background:var(--ink);color:#fff;padding:20px 12px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{font-size:21px;font-weight:800;font-stretch:120%;padding:0 10px 18px}
+.brand i{display:inline-block;width:10px;height:10px;background:var(--sun);margin-left:4px}
+nav button{background:none;border:0;color:#D5DADF;text-align:left;padding:10px;border-radius:8px;font-weight:550;display:flex;justify-content:space-between}
+nav button:hover{background:var(--ink2)}
+nav button[aria-current]{background:var(--sun);color:var(--ink);font-weight:700}
+.who{margin-top:auto;padding:14px 10px 0;font-size:13px;color:#B9C0C7}
+.who button{display:inline;padding:4px 0;color:#fff;margin-right:12px}
+.who button:hover{background:none;text-decoration:underline}
+main{padding:28px 32px 60px;min-width:0}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:20px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#menu{display:none}
+.demo{background:var(--sun);color:var(--ink);padding:8px 16px;font-weight:600;font-size:14px;text-align:center}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:16px}
+.goal{background:var(--ink);color:#fff;border:0}
+.goal .big{font-size:42px;font-weight:780;font-stretch:115%;line-height:1.1}
+.bar{height:12px;background:var(--ink2);border-radius:6px;overflow:hidden;margin:14px 0 8px}
+.bar b{display:block;height:100%;background:var(--sun)}
+.facts{display:flex;flex-wrap:wrap;gap:10px 30px;margin-top:14px;color:#D5DADF}
+.facts b{color:#fff;font-size:18px}
+.list{margin:10px 0 0;padding:0;list-style:none}
+.list li{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.list li:first-child{border-top:0}
+.list li>div{min-width:0;overflow-wrap:anywhere}
+
+.wrap{overflow-x:auto;padding:0}
+table{width:100%;border-collapse:collapse}
+th{font-size:13px;color:var(--mute);font-weight:600;text-align:left}
+th,td{padding:11px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+td .link{padding:0}
+.tag{display:inline-block;border-radius:5px;padding:2px 8px;font-size:13px;font-weight:600;background:#E8EBEE;white-space:nowrap}
+.tag.good{background:#DDF1E5;color:#14593A}.tag.warn{background:#FDF1B5;color:#5C4B00}.tag.bad{background:#FADEDC;color:#8C1D18}.tag.info{background:#DFE9F6;color:#1C4679}
+.empty{padding:28px 18px;text-align:center;color:var(--mute)}
+
+.board{display:flex;gap:12px;overflow-x:auto;padding-bottom:12px;align-items:flex-start}
+.col{flex:0 0 250px;background:#E5E8EB;border-radius:12px;padding:10px;min-height:180px}
+.col.over{outline:3px dashed var(--ink)}
+.col header{display:flex;justify-content:space-between;padding:2px 4px 10px;font-weight:700}
+.lead{background:#fff;border-radius:9px;padding:11px;margin-bottom:8px;border:1px solid var(--line)}
+.lead[draggable=true]{cursor:grab}
+.lead select{width:100%;margin-top:8px;padding:6px;border:1px solid var(--line);border-radius:6px;background:#fff;font-size:13px}
+
+.posts{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.post{padding:0;overflow:hidden;display:flex;flex-direction:column}
+.pic{aspect-ratio:4/5;background:#DDE1E5 center/cover;display:grid;place-items:center;color:var(--mute);width:100%;object-fit:cover}
+.post .body{padding:12px;display:flex;flex-direction:column;gap:6px;flex:1}
+.cap{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}
+
+input,select,textarea{border:1px solid #B9C0C7;border-radius:8px;padding:9px 11px;background:#fff;width:100%;min-height:42px}
+textarea{min-height:92px;resize:vertical}
+input[type=search]{width:240px}.top select{width:auto}
+label{display:block;font-weight:600;font-size:14px}
+label>*{margin-top:5px;font-weight:400;font-size:15px}
+label .small{display:block}
+dialog{border:0;border-radius:14px;padding:0;width:min(640px,calc(100vw - 24px));max-height:92vh;color:var(--text)}
+dialog::backdrop{background:rgba(30,34,38,.6)}
+dialog form,dialog .in{padding:22px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0}
+.full{grid-column:1/-1}
+.err{color:var(--red);font-weight:600;margin:0 0 12px}.err:empty{display:none}
+.foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap}.thumbs img{width:64px;height:80px;object-fit:cover;border-radius:6px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 18px;border-radius:9px;font-weight:600;z-index:50;max-width:90vw}
+#toast:empty{display:none}
+
+#login{min-height:100vh;display:grid;place-items:center;background:var(--ink);padding:16px}
+#login form{background:#fff;border-radius:14px;padding:28px;width:min(390px,100%);display:grid;gap:14px}
+#login .brand{padding:0;color:var(--ink)}
+
+@media(max-width:820px){
+  #shell{display:block}
+  nav{position:fixed;inset:0 25% 0 0;z-index:20;transform:translateX(-100%);visibility:hidden;transition:transform .18s}
+  .open nav{transform:none;visibility:visible}
+  .open::after{content:"";position:fixed;inset:0;background:rgba(30,34,38,.6);z-index:10}
+  #menu{display:inline-block}
+  main{padding:16px 16px 60px}
+  .grid,.fields{grid-template-columns:minmax(0,1fr)}
+  h1{font-size:24px}.goal .big{font-size:34px}
+  input[type=search]{width:100%}
+}
+@media(prefers-reduced-motion:reduce){nav{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+
+<script>
+/* Leave this empty when the page runs inside Apps Script.
+   If you host this file elsewhere (GitHub Pages), paste your web app /exec link here. */
+const API_URL = 'https://script.google.com/macros/s/AKfycbx9lo9pZbLPIjo84c4j0xCiVkIB9DGgbVNX9k_diQhYKgxniXZhvXpxcA0UCarAjNuf/exec';
+
+const inAppsScript = typeof google !== 'undefined' && google.script && google.script.run;
+const DEMO = !inAppsScript && !API_URL;
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl = u => /^https?:\/\//i.test(u || '') ? esc(u) : (u ? 'https://' + esc(u) : '');
+const imgUrl = u => /^(https?:\/\/|data:image\/)/i.test(u || '') ? esc(u) : '';
+const money = n => '$' + Number(n || 0).toLocaleString('en-CA', {maximumFractionDigits: 0});
+const day = (offset = 0) => { const d = new Date(); d.setDate(d.getDate() + offset); return d.toLocaleDateString('en-CA'); };
+const nice = d => d ? new Date(d.length > 10 ? d : d + 'T12:00').toLocaleDateString('en-CA', {month:'short', day:'numeric', ...(d.length > 10 && {hour:'numeric', minute:'2-digit'})}) : '';
+const store = { get(){ try { return localStorage.getItem('crm_token') || ''; } catch { return ''; } },
+                set(v){ try { v ? localStorage.setItem('crm_token', v) : localStorage.removeItem('crm_token'); } catch {} } };
+
+let token = store.get(), db = null, page = 'home', pipeId = '', search = '', clientFilter = 'Active', postTab = 'plan', feed = null;
+
+/* ---------- server ---------- */
+async function call(action, data) {
+  const req = JSON.stringify({action, token, data});
+  let raw;
+  if (DEMO) raw = await demoApi(action, data || {});
+  else if (inAppsScript) raw = JSON.parse(await new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no).api(req)));
+  else raw = await (await fetch(API_URL, {method:'POST', body:req})).json();
+  if (raw.ok) return raw.data;
+  if (raw.signedOut) { token = ''; store.set(''); db = null; showLogin(); }
+  throw new Error(raw.error);
+}
+function toast(msg) { $('#toast').textContent = msg; clearTimeout(toast.t); toast.t = setTimeout(() => $('#toast').textContent = '', 3500); }
+function merge(table, row) {
+  const i = db[table].findIndex(r => r.id === row.id);
+  i < 0 ? db[table].push(row) : db[table][i] = row;
+}
+async function save(table, row, msg = 'Saved') { const r = await call('save', {table, row}); merge(table, r); render(); toast(msg); return r; }
+async function quiet(fn) { try { await fn(); } catch (e) { toast(e.message); if (db) render(); } }
+
+/* ---------- lookups ---------- */
+const owner = () => db.me.role === 'owner';
+const canPublish = () => db.me.canPublish === 'yes';
+const clientName = id => id ? (db.Clients.find(c => c.id === id)?.business || 'Deleted client') : 'My business';
+const userName = id => db.Users.find(u => u.id === id)?.name || 'Nobody';
+const clientOpts = blank => [['', blank], ...db.Clients.filter(c => c.status !== 'Past').map(c => [c.id, c.business])];
+const userOpts = () => [['', 'Nobody'], ...db.Users.filter(u => u.active === 'yes').map(u => [u.id, u.name])];
+const stagesOf = p => [...p.stages.split('|').map(s => s.trim()).filter(Boolean), 'Won', 'Lost'];
+const stageOf = (l, p) => stagesOf(p).includes(l.stage) ? l.stage : stagesOf(p)[0];
+const isOpen = l => l.stage !== 'Won' && l.stage !== 'Lost';
+const tag = (t, kind = '') => `<span class="tag ${kind}">${esc(t)}</span>`;
+const statusKind = s => ({Active:'good', Paused:'warn', Published:'good', Scheduled:'info', 'Needs approval':'warn', Publishing:'info', Failed:'bad'}[s] || '');
+const pics = p => (p.media || '').split(/\s+/).filter(Boolean);
+
+/* ---------- login ---------- */
+async function showLogin() {
+  let first = false, err = '';
+  try { first = (await call('status')).needsOwner; } catch (e) { err = e.message; }
+  $('#app').innerHTML = `<div id="login"><form>
+    <div class="brand">Zellist<i></i></div>
+    <h2>${first ? 'Create the owner account' : 'Log in'}</h2>
+    ${first ? `<label>Setup code<input name="code" required autocomplete="off"><span class="small mute">From the log after you ran setup().</span></label><label>Your name<input name="name" required></label>` : ''}
+    <label>Username<input name="username" required autocomplete="username" autocapitalize="none"></label>
+    <label>Password<input name="password" type="password" required autocomplete="${first ? 'new-password' : 'current-password'}"></label>
+    <p class="err" role="alert">${esc(err)}</p>
+    <button class="btn main">${first ? 'Create account' : 'Log in'}</button>
+    ${DEMO ? `<div class="small mute">Demo with made-up data. Nothing is saved.</div><div class="row"><button type="button" class="btn" data-demo="owner">Open as owner</button><button type="button" class="btn" data-demo="staff">Open as staff</button></div>` : ''}
+  </form></div>`;
+  const go = async (action, data) => {
+    const b = $('#login .main'); b.disabled = true;
+    try { const r = await call(action, data); token = r.token; store.set(token); await start(); }
+    catch (e) { const p = $('#login .err'); if (p) { p.textContent = e.message; b.disabled = false; } }
+  };
+  $('#login form').onsubmit = e => { e.preventDefault(); go(first ? 'createOwner' : 'login', Object.fromEntries(new FormData(e.target))); };
+  document.querySelectorAll('[data-demo]').forEach(b => b.onclick = () => go('login', {username: b.dataset.demo, password: 'demo'}));
+}
+async function start() {
+  $('#app').innerHTML = '<p class="empty">Loading your data…</p>';
+  db = await call('load'); page = 'home'; render();
+}
+
+/* ---------- layout ---------- */
+const PAGES = {home:['Today', home], pipeline:['Pipeline', pipeline], clients:['Clients', clients], posts:['Posts', posts], reviews:['Reviews', reviews], work:['Daily work', work], settings:['Settings', settings]};
+function render() {
+  if (!db) return;
+  const waiting = db.Posts.filter(p => p.status === 'Needs approval').length;
+  $('#app').innerHTML = `${DEMO ? '<div class="demo">Demo with made-up data. Nothing is saved.</div>' : ''}<div id="shell"><nav aria-label="Main">
+    <div class="brand">Zellist<i></i></div>
+    ${Object.entries(PAGES).filter(([k]) => k !== 'settings' || owner()).map(([k, [n]]) => `<button data-act="go" data-id="${k}" ${k === page ? 'aria-current="page"' : ''}>${n}${k === 'posts' && waiting && canPublish() ? `<span>${waiting}</span>` : ''}</button>`).join('')}
+    <div class="who">${esc(db.me.name)}, ${db.me.role}<br><button data-act="password">Password</button><button data-act="logout">Log out</button></div>
+  </nav><main>${PAGES[page][1]()}</main></div>`;
+  if (page === 'clients') listClients();
+}
+const top_ = (title, right = '') => `<div class="top"><div class="row"><button class="btn" id="menu" data-act="menu" aria-label="Open menu">☰</button><h1>${title}</h1></div><div class="row">${right}</div></div>`;
+const add = (act, text) => `<button class="btn main" data-act="${act}">${text}</button>`;
+const empty = t => `<div class="empty">${t}</div>`;
+
+/* ---------- today ---------- */
+function home() {
+  const active = db.Clients.filter(c => c.status === 'Active');
+  const open = db.Leads.filter(isOpen);
+  const mrr = active.reduce((s, c) => s + Number(c.monthly || 0), 0), goal = Number(db.settings.monthlyGoal) || 0;
+  const follow = open.filter(l => l.followUp && l.followUp <= day()).sort((a, b) => a.followUp.localeCompare(b.followUp));
+  const tasks = db.Tasks.filter(t => t.status !== 'Done' && t.assignedTo === db.me.id && (!t.due || t.due <= day()));
+  const next = db.Posts.filter(p => p.status === 'Scheduled' || p.status === 'Needs approval' || p.status === 'Failed').sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt)).slice(0, 6);
+  const unanswered = db.Reviews.filter(r => r.replied !== 'yes');
+  const facts = `<div class="facts num"><span><b>${active.length}</b> active clients</span><span><b>${open.length}</b> open leads</span><span><b>${money(open.reduce((s, l) => s + Number(l.value || 0), 0))}</b> a month in the pipeline</span></div>`;
+  return top_('Today', add('newLead', 'Add lead')) +
+  `<section class="card goal">${owner() ? `<div>Monthly recurring revenue</div><div class="big num">${money(mrr)}</div>
+    ${goal ? `<div class="bar"><b style="width:${Math.min(100, mrr / goal * 100)}%"></b></div><div>${mrr >= goal ? 'Goal reached: ' + money(goal) : money(goal - mrr) + ' to go to reach ' + money(goal)}</div>` : ''}` : `<h2>Hi ${esc(db.me.name)}</h2>`}${facts}</section>
+  <div class="grid">
+    <section class="card"><h2>Follow up today</h2>${follow.length ? `<ul class="list">${follow.map(l => `<li><div><button class="link" data-act="editLead" data-id="${l.id}">${esc(l.business)}</button><div class="small mute">${esc(l.stage)}${l.phone ? `, <a href="tel:${esc(l.phone)}">${esc(l.phone)}</a>` : ''}</div></div>${tag(l.followUp < day() ? 'Late, ' + nice(l.followUp) : 'Today', l.followUp < day() ? 'bad' : 'warn')}</li>`).join('')}</ul>` : empty('No follow-ups due. Set a follow-up date on a lead and it shows up here.')}</section>
+    <section class="card"><h2>My tasks</h2>${taskList(tasks, 'Nothing due today.')}</section>
+    <section class="card"><h2>Coming posts</h2>${next.length ? `<ul class="list">${next.map(p => `<li><div><button class="link" data-act="editPost" data-id="${p.id}">${esc(clientName(p.clientId))}</button><div class="small mute">${nice(p.scheduledAt) || 'No time set'}</div></div>${tag(p.status, statusKind(p.status))}</li>`).join('')}</ul>` : empty('No posts planned yet.')}</section>
+    <section class="card"><h2>Reviews to answer</h2>${unanswered.length ? `<ul class="list">${unanswered.slice(0, 6).map(r => `<li><div><button class="link" data-act="editReview" data-id="${r.id}">${esc(clientName(r.clientId))}</button><div class="small mute">${esc(r.reviewer)}, ${esc(r.platform)}</div></div>${tag(r.rating + ' of 5', r.rating <= 3 ? 'bad' : 'good')}</li>`).join('')}</ul>` : empty('Every review has a reply.')}</section>
+  </div>`;
+}
+function taskList(ts, none) {
+  return ts.length ? `<ul class="list">${ts.map(t => `<li><div><button class="link" data-act="editTask" data-id="${t.id}">${esc(t.title)}</button><div class="small mute">${t.clientId ? esc(clientName(t.clientId)) + ', ' : ''}${esc(userName(t.assignedTo))}${t.due ? ', due ' + nice(t.due) : ''}</div></div><button class="btn" data-act="toggleTask" data-id="${t.id}">${t.status === 'Done' ? 'Reopen' : 'Done'}</button></li>`).join('')}</ul>` : empty(none);
+}
+
+/* ---------- pipeline ---------- */
+function pipeline() {
+  const p = db.Pipelines.find(x => x.id === pipeId) || db.Pipelines[0];
+  if (!p) return top_('Pipeline', add('newPipe', 'New pipeline')) + empty('Create your first pipeline.');
+  pipeId = p.id;
+  const leads = db.Leads.filter(l => l.pipelineId === p.id);
+  return top_('Pipeline', `<select data-change="pipe" aria-label="Pipeline">${db.Pipelines.map(x => `<option value="${x.id}" ${x.id === p.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+    ${owner() ? '<button class="btn" data-act="editPipe">Edit stages</button><button class="btn" data-act="newPipe">New pipeline</button>' : ''}${add('newLead', 'Add lead')}`) +
+  `<div class="board">${stagesOf(p).map(s => { const ls = leads.filter(l => stageOf(l, p) === s); return `<section class="col" data-stage="${esc(s)}"><header><span>${esc(s)}</span><span class="mute num">${ls.length ? ls.length + ', ' + money(ls.reduce((a, l) => a + Number(l.value || 0), 0)) : '0'}</span></header>
+    ${ls.map(l => `<article class="lead" draggable="true" data-lead="${l.id}"><button class="link" data-act="editLead" data-id="${l.id}">${esc(l.business)}</button>
+      <div class="small mute">${[l.contact, l.value ? money(l.value) + ' a month' : '', l.followUp && isOpen(l) ? 'Follow up ' + nice(l.followUp) : ''].filter(Boolean).map(esc).join('<br>')}</div>
+      ${s === 'Won' && !l.clientId ? `<button class="link small" data-act="toClient" data-id="${l.id}">Add as client</button>` : ''}
+      <select data-change="stage" data-id="${l.id}" aria-label="Stage for ${esc(l.business)}">${stagesOf(p).map(x => `<option ${x === s ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></article>`).join('')}</section>`; }).join('')}</div>`;
+}
+async function moveLead(id, stage) {
+  const l = db.Leads.find(x => x.id === id);
+  if (!l || l.stage === stage) return;
+  await save('Leads', {id, stage}, 'Moved to ' + stage);
+  if (stage === 'Won' && !l.clientId) A.toClient(id);
+}
+
+/* ---------- clients ---------- */
+function clients() {
+  return top_('Clients', `<input type="search" id="q" placeholder="Search clients" aria-label="Search clients" value="${esc(search)}">
+    <select data-change="clientFilter" aria-label="Status">${['Active', 'Paused', 'Past', 'All'].map(s => `<option ${s === clientFilter ? 'selected' : ''}>${s}</option>`).join('')}</select>${add('newClient', 'Add client')}`) + '<div class="card wrap" id="clientList"></div>';
+}
+function listClients() {
+  const q = search.toLowerCase();
+  const cs = db.Clients.filter(c => (clientFilter === 'All' || c.status === clientFilter) && [c.business, c.contact, c.phone, c.email, c.services].join(' ').toLowerCase().includes(q)).sort((a, b) => a.business.localeCompare(b.business));
+  $('#clientList').innerHTML = cs.length ? `<table><thead><tr><th>Business</th><th>Contact</th><th>Services</th>${owner() ? '<th>Monthly</th>' : ''}<th>Rating</th><th>Status</th></tr></thead><tbody>${cs.map(c => { const rs = db.Reviews.filter(r => r.clientId === c.id); return `<tr><td><button class="link" data-act="viewClient" data-id="${c.id}">${esc(c.business)}</button></td><td>${esc(c.contact)}<div class="small mute">${esc(c.phone)}</div></td><td>${esc(c.services)}</td>${owner() ? `<td class="num">${money(c.monthly)}</td>` : ''}<td class="num">${rs.length ? avg(rs) + ' (' + rs.length + ')' : '<span class="mute">None yet</span>'}</td><td>${tag(c.status, statusKind(c.status))}</td></tr>`; }).join('')}</tbody></table>` : empty(db.Clients.length ? 'No clients match.' : 'No clients yet. Add one, or mark a lead as Won.');
+}
+const avg = rs => (rs.reduce((s, r) => s + Number(r.rating || 0), 0) / rs.length).toFixed(1);
+
+/* ---------- posts ---------- */
+function posts() {
+  const right = `<select data-change="postTab" aria-label="View"><option value="plan" ${postTab === 'plan' ? 'selected' : ''}>Planned posts</option>${db.Accounts.map(a => `<option value="${a.id}" ${postTab === a.id ? 'selected' : ''}>Live on ${esc(a.name)}</option>`).join('')}</select>${add('newPost', 'New post')}`;
+  if (postTab !== 'plan') return top_('Posts', right) + (!feed ? empty('Loading posts from Instagram…') : feed.error ? empty(esc(feed.error)) : feed.length ? `<div class="posts">${feed.map(m => `<article class="card post"><img class="pic" src="${imgUrl(m.thumbnail_url || m.media_url)}" alt="" loading="lazy"><div class="body"><div class="cap">${esc(m.caption || 'No caption')}</div><div class="small mute num">${Number(m.like_count || 0)} likes, ${Number(m.comments_count || 0)} comments, ${new Date(m.timestamp).toLocaleDateString('en-CA', {month:'short', day:'numeric'})}</div><a href="${safeUrl(m.permalink)}" target="_blank" rel="noopener">Open on Instagram</a></div></article>`).join('')}</div>` : empty('This account has no posts yet.'));
+  const order = ['Failed', 'Publishing', 'Needs approval', 'Scheduled', 'Draft', 'Published'];
+  const ps = [...db.Posts].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || (a.status === 'Published' ? b.publishedAt.localeCompare(a.publishedAt) : (a.scheduledAt || '9').localeCompare(b.scheduledAt || '9')));
+  return top_('Posts', right) + (ps.length ? `<div class="posts">${ps.map(p => `<article class="card post">${pics(p)[0] && p.type !== 'Reel' ? `<img class="pic" src="${imgUrl(pics(p)[0])}" alt="" loading="lazy">` : `<div class="pic">${p.type === 'Reel' ? 'Reel' : 'No photo yet'}</div>`}
+    <div class="body"><div class="row">${tag(p.status, statusKind(p.status))}<span class="small mute">${nice(p.publishedAt || p.scheduledAt)}</span></div><b>${esc(clientName(p.clientId))}</b><div class="cap">${esc(p.caption || 'No caption yet')}</div>
+    ${p.error ? `<div class="small" style="color:var(--red)">${esc(p.error)}</div>` : ''}
+    <div class="row" style="margin-top:auto">${p.status === 'Published' ? (p.permalink ? `<a href="${safeUrl(p.permalink)}" target="_blank" rel="noopener">Open on Instagram</a>` : '') : p.status === 'Publishing' ? '' : `<button class="btn" data-act="editPost" data-id="${p.id}">Edit</button>${canPublish() && p.media && p.accountId ? `<button class="btn" data-act="publish" data-id="${p.id}" data-sure="Tap again to post">Post now</button>` : ''}`}</div></div></article>`).join('')}</div>` : empty('No posts yet. Write the first one and set a time.'));
+}
+async function loadFeed(id) { feed = null; render(); try { feed = await call('feed', {accountId: id}); } catch (e) { feed = {error: e.message}; } if (postTab === id && page === 'posts') render(); }
+
+/* Instagram takes JPEG between 4:5 and 1.91:1, so resize, and pad with white if needed. */
+async function preparePhoto(file) {
+  const bmp = await createImageBitmap(file).catch(() => { throw new Error('That photo type cannot be opened here. Use a JPG or PNG.'); });
+  const ratio = bmp.width / bmp.height, fit = Math.min(1.91, Math.max(.8, ratio));
+  const w0 = ratio < .8 ? bmp.height * .8 : bmp.width, scale = Math.min(1, 1440 / w0), c = document.createElement('canvas');
+  c.width = Math.round(w0 * scale); c.height = Math.round(c.width / fit);
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  const w = bmp.width * scale, h = bmp.height * scale; x.drawImage(bmp, (c.width - w) / 2, (c.height - h) / 2, w, h);
+  return c.toDataURL('image/jpeg', .88);
+}
+
+/* ---------- reviews ---------- */
+function reviews() {
+  const rs = [...db.Reviews].sort((a, b) => b.date.localeCompare(a.date));
+  return top_('Reviews', add('newReview', 'Add review')) + (rs.length ? `<p class="mute num">${avg(rs)} average from ${rs.length} reviews, ${rs.filter(r => r.replied !== 'yes').length} waiting for a reply</p><div class="card wrap"><table><thead><tr><th>Client</th><th>Rating</th><th>Review</th><th>Date</th><th>Reply</th></tr></thead><tbody>${rs.map(r => `<tr><td><button class="link" data-act="editReview" data-id="${r.id}">${esc(clientName(r.clientId))}</button><div class="small mute">${esc(r.platform)}</div></td><td class="num">${tag(r.rating + ' of 5', r.rating <= 3 ? 'bad' : 'good')}</td><td style="min-width:220px">${esc(r.text)}<div class="small mute">${esc(r.reviewer)}</div></td><td>${nice(r.date)}</td><td>${r.replied === 'yes' ? tag('Replied', 'good') : tag('Waiting', 'warn')}</td></tr>`).join('')}</tbody></table></div>` : '<div class="card">' + empty('No reviews yet. Add them as your clients get them.') + '</div>');
+}
+
+/* ---------- daily work ---------- */
+function work() {
+  const open = db.Tasks.filter(t => t.status !== 'Done').sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
+  const done = db.Tasks.filter(t => t.status === 'Done').slice(-8).reverse();
+  const logs = [...db.DailyLog].sort((a, b) => b.date.localeCompare(a.date));
+  const week = logs.filter(l => l.date > day(-7)), sum = k => week.reduce((s, l) => s + Number(l[k] || 0), 0);
+  return top_('Daily work', `<button class="btn" data-act="newLog">Log my day</button>${add('newTask', 'Add task')}`) + `<div class="grid" style="margin-top:0">
+    <section class="card"><h2>Open tasks</h2>${taskList(open, 'No open tasks.')}</section>
+    <section class="card"><h2>Finished lately</h2>${taskList(done, 'Finished tasks show up here.')}</section></div>
+    <h2 style="margin:26px 0 6px">Daily log</h2><p class="mute num" style="margin:0 0 12px">Last 7 days: ${sum('calls')} calls, ${sum('messages')} messages, ${sum('visits')} visits</p>
+    <div class="card wrap">${logs.length ? `<table><thead><tr><th>Date</th><th>Person</th><th>Calls</th><th>Messages</th><th>Visits</th><th>Notes</th></tr></thead><tbody>${logs.slice(0, 60).map(l => `<tr><td><button class="link" data-act="editLog" data-id="${l.id}">${nice(l.date)}</button></td><td>${esc(userName(l.userId))}</td><td class="num">${l.calls || 0}</td><td class="num">${l.messages || 0}</td><td class="num">${l.visits || 0}</td><td style="min-width:200px">${esc(l.notes)}</td></tr>`).join('')}</tbody></table>` : empty('Nothing logged yet. Log calls, messages and visits at the end of each day.')}</div>`;
+}
+
+/* ---------- settings ---------- */
+function settings() {
+  return top_('Settings', '<button class="btn" data-act="business">Business name and goal</button>') + `<div class="grid" style="margin-top:0">
+    <section class="card"><div class="row" style="justify-content:space-between"><h2>Team</h2><button class="btn" data-act="newUser">Add person</button></div><ul class="list">${db.Users.map(u => `<li><div><button class="link" data-act="editUser" data-id="${u.id}">${esc(u.name)}</button><div class="small mute">${esc(u.username)}, ${u.role}${u.canPublish === 'yes' ? ', can publish' : ''}</div></div>${u.active === 'yes' ? tag('Active', 'good') : tag('Off')}</li>`).join('')}</ul></section>
+    <section class="card"><div class="row" style="justify-content:space-between"><h2>Instagram accounts</h2><button class="btn" data-act="newAccount">Connect</button></div>${db.Accounts.length ? `<ul class="list">${db.Accounts.map(a => `<li><div><button class="link" data-act="editAccount" data-id="${a.id}">${esc(a.name)}</button><div class="small mute">${esc(clientName(a.clientId))}</div></div>${a.connected ? tag('Connected', 'good') : tag('Needs token', 'bad')}</li>`).join('')}</ul>` : empty('Connect an Instagram Business or Creator account to post from here.')}</section>
+    <section class="card full"><h2>Recent activity</h2>${db.Activity.length ? `<ul class="list">${db.Activity.slice(0, 15).map(a => `<li><div>${esc(a.user)}: ${esc(a.action)}${a.detail ? ', ' + esc(a.detail) : ''}</div><span class="small mute">${nice(a.at)}</span></li>`).join('')}</ul>` : empty('Activity shows up here after the next refresh.')}</section></div>`;
+}
+
+/* ---------- forms ---------- */
+const F = (k, label, type = 'text', more = {}) => ({k, label, type, ...more});
+function form(title, fields, row, onSave, {del, button = 'Save'} = {}) {
+  const d = $('#dlg');
+  d.innerHTML = `<form><h2>${esc(title)}</h2><div class="fields">${fields.map(f => {
+    const v = row[f.k] ?? f.def ?? '', at = `name="${f.k}" ${f.req ? 'required' : ''}`;
+    const input = f.type === 'select' ? `<select ${at}>${f.opts.map(o => { const [val, txt] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(val)}" ${String(val) === String(v) ? 'selected' : ''}>${esc(txt)}</option>`; }).join('')}</select>`
+      : f.type === 'area' ? `<textarea ${at}>${esc(v)}</textarea>`
+      : f.type === 'photos' ? `<input type="file" id="files" accept="image/*" multiple>`
+      : `<input type="${f.type}" ${at} value="${esc(v)}" ${f.type === 'number' ? 'min="0" step="any"' : ''} ${f.type === 'password' ? 'autocomplete="new-password"' : ''}>`;
+    return `<label class="${f.full || f.type === 'area' ? 'full' : ''}">${esc(f.label)}${input}${f.help ? `<span class="small mute">${esc(f.help)}</span>` : ''}</label>`; }).join('')}</div>
+    <p class="err" role="alert"></p><div class="foot"><div class="row"><button class="btn main">${button}</button><button type="button" class="btn" data-act="close">Cancel</button></div>${del ? '<button type="button" class="btn danger" id="del" data-sure="Tap again to delete">Delete</button>' : ''}</div></form>`;
+  const run = async (btn, fn) => { btn.disabled = true; try { await fn(); } catch (e) { const p = $('.err', d); if (p) p.textContent = e.message; btn.disabled = false; } };
+  $('form', d).onsubmit = e => { e.preventDefault(); run($('.main', d), async () => { const keep = await onSave({...(row.id && {id: row.id}), ...Object.fromEntries(new FormData(e.target))}); if (keep !== 'keep') d.close(); }); };
+  if (del) $('#del', d).onclick = e => { if (sure(e.target)) run(e.target, async () => { await del(); d.close(); render(); toast('Deleted'); }); };
+  if (!d.open) d.showModal();
+}
+function sure(b) { if (b.dataset.armed) return true; b.dataset.armed = 1; const t = b.textContent; b.textContent = b.dataset.sure; setTimeout(() => { if (b.isConnected && !b.disabled) { delete b.dataset.armed; b.textContent = t; } }, 3000); return false; }
+const del = (table, id) => async () => { await call('remove', {table, id}); db[table] = db[table].filter(r => r.id !== id); };
+const get = (t, id) => db[t].find(r => r.id === id);
+
+function leadForm(l) {
+  const p = get('Pipelines', l.pipelineId) || get('Pipelines', pipeId) || db.Pipelines[0];
+  if (!p) return toast('Create a pipeline first.');
+  form(l.id ? l.business : 'Add lead', [F('business', 'Business', 'text', {req: 1}), F('contact', 'Contact person'), F('phone', 'Phone', 'tel'), F('email', 'Email', 'email'), F('instagram', 'Instagram'),
+    F('source', 'Where they came from', 'select', {opts: ['Walk-in', 'Cold call', 'Email or message', 'Referral', 'Instagram', 'Website', 'Other']}), F('value', 'Monthly value ($)', 'number'), F('followUp', 'Follow up on', 'date'),
+    F('stage', 'Stage in ' + p.name, 'select', {opts: stagesOf(p)}), F('assignedTo', 'Looked after by', 'select', {opts: userOpts(), def: db.me.id}), F('notes', 'Notes', 'area')], {...l, ...(l.id && {stage: stageOf(l, p)})},
+    async r => { const was = l.stage, saved = await save('Leads', {...r, pipelineId: p.id}); if (saved.stage === 'Won' && was !== 'Won' && !saved.clientId) { A.toClient(saved.id); return 'keep'; } }, {del: l.id && owner() && del('Leads', l.id)});
+}
+function clientForm(c, after) {
+  form(c.id ? 'Edit ' + c.business : 'Add client', [F('business', 'Business', 'text', {req: 1}), F('contact', 'Contact person'), F('phone', 'Phone', 'tel'), F('email', 'Email', 'email'), F('instagram', 'Instagram'), F('website', 'Website'), F('googleUrl', 'Google profile link'), F('services', 'Services', 'text', {help: 'For example: website, Google profile, social'}),
+    ...(owner() ? [F('monthly', 'Monthly fee ($)', 'number'), F('setupFee', 'Setup fee ($)', 'number')] : []), F('startDate', 'Start date', 'date', {def: day()}), F('status', 'Status', 'select', {opts: ['Active', 'Paused', 'Past']}), F('assignedTo', 'Looked after by', 'select', {opts: userOpts()}), F('notes', 'Notes', 'area')], c,
+    async r => { const s = await save('Clients', r); if (after) await after(s); }, {del: c.id && owner() && del('Clients', c.id)});
+}
+function postForm(p) {
+  form(p.id ? 'Edit post' : 'New post', [F('clientId', 'Client', 'select', {opts: clientOpts('My business')}), F('accountId', 'Instagram account', 'select', {opts: [['', 'Choose later'], ...db.Accounts.map(a => [a.id, a.name])]}),
+    F('caption', 'Caption', 'area'), F('type', 'Type', 'select', {opts: [['Photo', 'Photo or carousel'], 'Reel']}), F('files', 'Add photos', 'photos', {help: 'Up to 10. They are resized for Instagram.'}),
+    F('media', 'Media links', 'area', {help: 'Uploaded photos appear here, one per line. For a Reel, paste a public link to an MP4.'}), F('scheduledAt', 'Post at', 'datetime-local', {help: 'Goes out within 15 minutes of this time.'}),
+    F('status', 'Status', 'select', {opts: canPublish() ? ['Draft', 'Needs approval', 'Scheduled'] : ['Draft', 'Needs approval']})], {...p, ...(p.status === 'Failed' && {status: 'Draft'})},
+    r => { delete r.files; return save('Posts', r); }, {del: p.id && (owner() || p.createdBy === db.me.id) && del('Posts', p.id)});
+  $('#files').onchange = async e => {
+    const btn = $('#dlg .main'), err = $('#dlg .err'), area = $('#dlg [name=media]'); btn.disabled = true; err.textContent = '';
+    try { for (const f of e.target.files) { btn.textContent = 'Uploading…'; const {url} = await call('upload', {dataUrl: await preparePhoto(f)}); area.value = (area.value.trim() + '\n' + url).trim(); } }
+    catch (x) { err.textContent = x.message; }
+    btn.textContent = 'Save'; btn.disabled = false; e.target.value = '';
+  };
+}
+function reviewForm(r) {
+  if (!db.Clients.length) return toast('Add a client first.');
+  form(r.id ? 'Edit review' : 'Add review', [F('clientId', 'Client', 'select', {opts: db.Clients.map(c => [c.id, c.business])}), F('platform', 'Where', 'select', {opts: ['Google', 'Facebook', 'Instagram', 'Yelp', 'Other']}), F('reviewer', 'Reviewer'), F('rating', 'Rating', 'select', {opts: [5, 4, 3, 2, 1]}), F('date', 'Date', 'date', {def: day(), req: 1}), F('replied', 'Replied?', 'select', {opts: [['', 'Not yet'], ['yes', 'Yes']]}), F('text', 'Review', 'area'), F('reply', 'Reply', 'area')], r, x => save('Reviews', x), {del: r.id && owner() && del('Reviews', r.id)});
+}
+function taskForm(t) {
+  form(t.id ? 'Edit task' : 'Add task', [F('title', 'Task', 'text', {req: 1, full: 1}), F('clientId', 'Client', 'select', {opts: clientOpts('No client')}), F('assignedTo', 'For', 'select', {opts: userOpts().slice(1), def: db.me.id}), F('due', 'Due', 'date', {def: day()}), F('status', 'Status', 'select', {opts: ['Open', 'Done']}), F('notes', 'Notes', 'area')], t, x => save('Tasks', x), {del: t.id && (owner() || t.createdBy === db.me.id) && del('Tasks', t.id)});
+}
+function logForm(l) {
+  form(l.id ? 'Edit daily log' : 'Log my day', [F('date', 'Date', 'date', {def: day(), req: 1}), F('calls', 'Calls made', 'number'), F('messages', 'Emails and messages sent', 'number'), F('visits', 'Shops visited', 'number'), F('notes', 'What got done', 'area')], l, x => save('DailyLog', x), {del: l.id && owner() && del('DailyLog', l.id)});
+}
+function pipeForm(p) {
+  form(p.id ? 'Edit pipeline' : 'New pipeline', [F('name', 'Name', 'text', {req: 1, full: 1}), F('stages', 'Stages, one per line', 'area', {req: 1, help: 'Won and Lost are added at the end for you.'})], {...p, stages: (p.stages || 'New lead | Contacted | Meeting').split('|').map(s => s.trim()).join('\n')},
+    async r => { r.stages = r.stages.split(/[\n|]/).map(s => s.trim()).filter(s => s && !/^(won|lost)$/i.test(s)).join(' | '); if (!r.stages) throw new Error('Add at least one stage.'); const s = await save('Pipelines', r); pipeId = s.id; render(); }, {del: p.id && del('Pipelines', p.id)});
+}
+function userForm(u) {
+  form(u.id ? 'Edit ' + u.name : 'Add person', [F('name', 'Name', 'text', {req: 1}), F('username', 'Username', 'text', {req: 1}), F('role', 'Role', 'select', {opts: [['staff', 'Staff'], ['owner', 'Owner']]}), F('canPublish', 'Can publish posts?', 'select', {opts: [['', 'No, needs approval'], ['yes', 'Yes']]}), F('active', 'Access', 'select', {opts: [['yes', 'On'], ['', 'Off']], def: 'yes'}), F('password', u.id ? 'New password' : 'Password', 'password', {req: !u.id, help: u.id ? 'Leave empty to keep the current one.' : 'At least 8 characters.'})], u, async x => { merge('Users', await call('saveUser', x)); render(); toast('Saved'); });
+}
+function accountForm(a) {
+  form(a.id ? 'Edit ' + a.name : 'Connect Instagram', [F('clientId', 'Belongs to', 'select', {opts: clientOpts('My business'), full: 1}), F('igId', 'Instagram account ID', 'text', {req: 1, full: 1, help: 'The long number shown next to the account in your Meta app.'}), F('token', 'Access token', 'password', {req: !a.id, full: 1, help: a.id ? 'Leave empty to keep the current one.' : 'Generated in your Meta app. Never your Instagram password.'})], a,
+    async x => { merge('Accounts', await call('saveAccount', x)); render(); toast('Instagram connected'); }, {button: a.id ? 'Save' : 'Connect', del: a.id && (async () => { await call('removeAccount', {id: a.id}); db.Accounts = db.Accounts.filter(z => z.id !== a.id); if (postTab === a.id) postTab = 'plan'; })});
+}
+
+/* ---------- actions ---------- */
+const A = {
+  go(id) { page = id; if (id === 'posts' && postTab !== 'plan') return loadFeed(postTab); render(); scrollTo(0, 0); },
+  menu() { $('#shell').classList.toggle('open'); },
+  close() { $('#dlg').close(); },
+  async logout() { await call('logout').catch(() => {}); token = ''; store.set(''); db = null; showLogin(); },
+  password() { form('Change password', [F('current', 'Current password', 'password', {req: 1, full: 1}), F('password', 'New password', 'password', {req: 1, full: 1, help: 'At least 8 characters.'})], {}, async x => { const r = await call('changePassword', x); token = r.token; store.set(token); toast('Password changed'); }); },
+  newLead: () => leadForm({}), editLead: id => leadForm(get('Leads', id)),
+  toClient(id) { const l = get('Leads', id); clientForm({business: l.business, contact: l.contact, phone: l.phone, email: l.email, instagram: l.instagram, monthly: l.value, assignedTo: l.assignedTo, notes: l.notes}, c => save('Leads', {id: l.id, clientId: c.id}, 'Client added')); },
+  newPipe: () => pipeForm({}), editPipe: () => pipeForm(get('Pipelines', pipeId)),
+  newClient: () => clientForm({}), editClient: id => clientForm(get('Clients', id)),
+  viewClient(id) {
+    const c = get('Clients', id), rs = db.Reviews.filter(r => r.clientId === id), ps = db.Posts.filter(p => p.clientId === id), ts = db.Tasks.filter(t => t.clientId === id && t.status !== 'Done');
+    const line = (k, v) => v ? `<li><span class="mute">${k}</span><div style="text-align:right">${v}</div></li>` : '';
+    $('#dlg').innerHTML = `<div class="in"><div class="row"><h2>${esc(c.business)}</h2>${tag(c.status, statusKind(c.status))}</div><ul class="list">${line('Contact', esc(c.contact))}${line('Phone', c.phone && `<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>`)}${line('Email', c.email && `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`)}${line('Instagram', esc(c.instagram))}${line('Website', c.website && `<a href="${safeUrl(c.website)}" target="_blank" rel="noopener">${esc(c.website)}</a>`)}${line('Google', c.googleUrl && `<a href="${safeUrl(c.googleUrl)}" target="_blank" rel="noopener">Open profile</a>`)}${line('Services', esc(c.services))}${owner() ? line('Fees', `${money(c.monthly)} a month, ${money(c.setupFee)} setup`) : ''}${line('Client since', nice(c.startDate))}${line('Looked after by', esc(userName(c.assignedTo)))}${line('Reviews', rs.length ? `${avg(rs)} average from ${rs.length}` : 'None yet')}${line('Posts', `${ps.filter(p => p.status === 'Published').length} published, ${ps.filter(p => p.status !== 'Published').length} planned`)}${line('Open tasks', ts.length ? ts.map(t => esc(t.title)).join('<br>') : 'None')}${line('Notes', esc(c.notes))}</ul><div class="row" style="margin-top:16px"><button class="btn main" data-act="editClient" data-id="${id}">Edit</button><button class="btn" data-act="close">Close</button></div></div>`;
+    $('#dlg').showModal();
+  },
+  newPost: () => postForm({}), editPost: id => { const p = get('Posts', id); ['Published', 'Publishing'].includes(p.status) ? A.go('posts') : postForm(p); },
+  async publish(id, b) { if (!sure(b)) return; b.disabled = true; b.textContent = 'Posting…'; const p = await call('publish', {id}); merge('Posts', p); render(); toast(p.status === 'Published' ? 'Posted to Instagram' : 'Instagram did not accept it. See the post for why.'); },
+  newReview: () => reviewForm({}), editReview: id => reviewForm(get('Reviews', id)),
+  newTask: () => taskForm({}), editTask: id => taskForm(get('Tasks', id)),
+  toggleTask(id) { const t = get('Tasks', id); return save('Tasks', {id, status: t.status === 'Done' ? 'Open' : 'Done'}, t.status === 'Done' ? 'Reopened' : 'Done'); },
+  newLog: () => logForm({}), editLog: id => logForm(get('DailyLog', id)),
+  newUser: () => userForm({}), editUser: id => userForm(get('Users', id)),
+  newAccount: () => accountForm({}), editAccount: id => accountForm(get('Accounts', id)),
+  business() { form('Business name and goal', [F('businessName', 'Business name', 'text', {full: 1}), F('monthlyGoal', 'Monthly revenue goal ($)', 'number', {full: 1})], db.settings, async x => { await call('saveSettings', x); Object.assign(db.settings, x); render(); toast('Saved'); }); }
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (b) return quiet(() => A[b.dataset.act](b.dataset.id, b));
+  const s = $('#shell.open'); if (s && !e.target.closest('nav')) s.classList.remove('open');
+});
+document.addEventListener('change', e => {
+  const k = e.target.dataset.change, v = e.target.value;
+  if (k === 'pipe') { pipeId = v; render(); }
+  if (k === 'stage') quiet(() => moveLead(e.target.dataset.id, v));
+  if (k === 'clientFilter') { clientFilter = v; listClients(); }
+  if (k === 'postTab') { postTab = v; v === 'plan' ? render() : loadFeed(v); }
+});
+document.addEventListener('input', e => { if (e.target.id === 'q') { search = e.target.value; listClients(); } });
+let dragging = '';
+document.addEventListener('dragstart', e => { const l = e.target.closest?.('[data-lead]'); if (l) { dragging = l.dataset.lead; e.dataTransfer.setData('text/plain', dragging); } });
+document.addEventListener('dragover', e => { const c = e.target.closest?.('.col'); document.querySelectorAll('.col.over').forEach(x => x !== c && x.classList.remove('over')); if (c && dragging) { e.preventDefault(); c.classList.add('over'); } });
+document.addEventListener('drop', e => { const c = e.target.closest?.('.col'); if (c && dragging) { e.preventDefault(); const id = dragging; quiet(() => moveLead(id, c.dataset.stage)); } });
+document.addEventListener('dragend', () => { dragging = ''; document.querySelectorAll('.col.over').forEach(x => x.classList.remove('over')); });
+
+/* ---------- demo data, only used when no backend is connected ---------- */
+let demo = null, demoMe = null;
+function demoData() {
+  const t = Date.now(), base = {createdAt: '', updatedAt: ''};
+  const C = (id, business, contact, services, monthly, status = 'Active') => ({...base, id, business, contact, phone: '604-555-01' + id.slice(1).padStart(2, '0'), email: '', instagram: '', website: '', googleUrl: '', services, monthly, setupFee: 300, startDate: day(-60), status, assignedTo: 'u2', notes: ''});
+  const L = (id, stage, business, contact, value, followUp, pipelineId = 'p1') => ({...base, id, pipelineId, stage, business, contact, phone: '604-555-0199', email: '', instagram: '', source: 'Walk-in', value, followUp, assignedTo: 'u1', notes: '', clientId: ''});
+  const P = (id, clientId, caption, status, scheduledAt) => ({...base, id, clientId, accountId: 'a1', type: 'Photo', caption, media: '', scheduledAt, status, createdBy: 'u2', publishedAt: status === 'Published' ? scheduledAt : '', permalink: '', error: '', igId: ''});
+  return {
+    Users: [{id:'u1', name:'Demo Owner', username:'owner', role:'owner', canPublish:'yes', active:'yes'}, {id:'u2', name:'Demo Staff', username:'staff', role:'staff', canPublish:'', active:'yes'}],
+    Clients: [C('c1', 'Maple Nail Studio', 'Dana', 'Google profile, social', 250), C('c2', 'Northside Barbers', 'Omar', 'Website, Google profile', 150), C('c3', 'Lotus Brow Bar', 'Mei', 'Website, social', 500), C('c4', 'Old Mill Cafe', 'Rob', 'Website', 150, 'Paused')],
+    Pipelines: [{id:'p1', name:'New clients', stages:'New lead | Contacted | Meeting | Proposal sent'}, {id:'p2', name:'Upsells', stages:'Idea | Offered'}],
+    Leads: [L('l1', 'New lead', 'Glow Hair Lounge', 'Priti', 250, day()), L('l2', 'Contacted', 'Fraser Spa', 'Helen', 500, day(-2)), L('l3', 'Meeting', 'Kings Barbershop', 'Luis', 150, day(3)), L('l4', 'Proposal sent', 'Blush Beauty', 'Tara', 500, day()), L('l5', 'Offered', 'Northside Barbers', 'Omar', 100, day(5), 'p2')],
+    Posts: [P('x1', 'c1', 'New winter colours are in. Book your set this week.', 'Needs approval', day(1) + 'T10:00'), P('x2', 'c3', 'Before and after: soft brow lamination.', 'Scheduled', day(2) + 'T17:30'), P('x3', '', 'Three things every salon should fix on Google.', 'Draft', ''), P('x4', 'c2', 'Walk-ins welcome all weekend.', 'Published', day(-1) + 'T09:00')],
+    Reviews: [{id:'r1', clientId:'c1', platform:'Google', reviewer:'Sam P.', rating:5, text:'Best gel set I have had in years.', date:day(-1), replied:'', reply:''}, {id:'r2', clientId:'c2', platform:'Google', reviewer:'Jo K.', rating:3, text:'Good cut, long wait.', date:day(-3), replied:'', reply:''}, {id:'r3', clientId:'c3', platform:'Google', reviewer:'Ana L.', rating:5, text:'So friendly and careful.', date:day(-6), replied:'yes', reply:'Thank you, Ana!'}],
+    Tasks: [{id:'t1', title:'Take new photos', clientId:'c1', assignedTo:'u2', due:day(), status:'Open', notes:'', createdBy:'u1'}, {id:'t2', title:'Send proposal to Blush Beauty', clientId:'', assignedTo:'u1', due:day(), status:'Open', notes:'', createdBy:'u1'}, {id:'t3', title:'Fix opening hours on Google', clientId:'c2', assignedTo:'u2', due:day(-1), status:'Done', notes:'', createdBy:'u1'}],
+    DailyLog: [{id:'d1', userId:'u2', date:day(-1), calls:12, messages:20, visits:3, notes:'Two shops asked for prices.'}, {id:'d2', userId:'u1', date:day(-2), calls:5, messages:10, visits:4, notes:'Met Tara at Blush Beauty.'}],
+    Accounts: [{id:'a1', name:'@demo_account', igId:'1', clientId:'', connected:true}], settings: {businessName:'Zellist Digital', monthlyGoal:'10000'}, Activity: []
+  };
+}
+async function demoApi(action, d) {
+  demo ||= demoData();
+  const ok = data => ({ok: true, data: structuredClone(data)}), no = error => ({ok: false, error});
+  if (action === 'status') return ok({needsOwner: false});
+  if (action === 'login') { demoMe = demo.Users.find(u => u.username === d.username); return demoMe && d.password === 'demo' ? ok({token: 'demo', me: demoMe}) : no('In the demo, use the buttons below.'); }
+  if (!demoMe) return {ok: false, error: 'Please log in again.', signedOut: true};
+  const staff = demoMe.role !== 'owner';
+  if (action === 'load') { const o = structuredClone({...demo, me: demoMe}); if (staff) { o.Clients.forEach(c => { delete c.monthly; delete c.setupFee; }); o.Tasks = o.Tasks.filter(t => t.assignedTo === demoMe.id || t.createdBy === demoMe.id); o.DailyLog = o.DailyLog.filter(l => l.userId === demoMe.id); } return ok(o); }
+  if (action === 'save' || action === 'saveUser') {
+    const table = d.table || 'Users', row = d.row || d, blank = {clientId:'', stage:'', scheduledAt:'', publishedAt:'', error:'', permalink:'', date:'', createdBy: demoMe.id, userId: demoMe.id};
+    let r = demo[table].find(x => x.id === row.id);
+    if (!r) { r = table === 'Users' ? {} : {...blank}; r.id = 'n' + Math.random().toString(36).slice(2); demo[table].push(r); }
+    const {id, password, ...rest} = row; Object.assign(r, rest); const out = {...r}; if (staff && table === 'Clients') { delete out.monthly; delete out.setupFee; } return ok(out);
+  }
+  if (action === 'remove') { demo[d.table] = demo[d.table].filter(r => r.id !== d.id); return ok(true); }
+  if (action === 'upload') return ok({url: d.dataUrl});
+  if (action === 'saveSettings') { Object.assign(demo.settings, d); return ok(true); }
+  if (action === 'logout') { demoMe = null; return ok(true); }
+  if (action === 'feed') return ok([]);
+  return no('This is only a demo. Connect your sheet to use this.');
+}
+
+/* ---------- go ---------- */
+if (token && !DEMO) start().catch(() => { if (!$('#login')) showLogin(); }); else showLogin();
+</script>
+</body>
+</html>
