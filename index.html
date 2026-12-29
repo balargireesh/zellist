@@ -91,6 +91,7 @@ dialog form,dialog .in{padding:22px}
 .full{grid-column:1/-1}
 .err{color:var(--red);font-weight:600;margin:0 0 12px}.err:empty{display:none}
 .foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}
+.map{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:8px 14px;align-items:center;margin:14px 0}.map>div{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .thumbs{display:flex;gap:8px;flex-wrap:wrap}.thumbs img{width:64px;height:80px;object-fit:cover;border-radius:6px}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 18px;border-radius:9px;font-weight:600;z-index:50;max-width:90vw}
 #toast:empty{display:none}
@@ -244,7 +245,7 @@ function pipeline() {
   pipeId = p.id;
   const leads = db.Leads.filter(l => l.pipelineId === p.id);
   return top_('Pipeline', `<select data-change="pipe" aria-label="Pipeline">${db.Pipelines.map(x => `<option value="${x.id}" ${x.id === p.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
-    ${owner() ? '<button class="btn" data-act="editPipe">Edit stages</button><button class="btn" data-act="newPipe">New pipeline</button>' : ''}${add('newLead', 'Add lead')}`) +
+    ${owner() ? '<button class="btn" data-act="editPipe">Edit stages</button><button class="btn" data-act="newPipe">New pipeline</button>' : ''}<button class="btn" data-act="importLeads">Import leads</button>${add('newLead', 'Add lead')}`) +
   `<div class="board">${stagesOf(p).map(s => { const ls = leads.filter(l => stageOf(l, p) === s); return `<section class="col" data-stage="${esc(s)}"><header><span>${esc(s)}</span><span class="mute num">${ls.length ? ls.length + ', ' + money(ls.reduce((a, l) => a + Number(l.value || 0), 0)) : '0'}</span></header>
     ${ls.map(l => `<article class="lead" draggable="true" data-lead="${l.id}"><button class="link" data-act="editLead" data-id="${l.id}">${esc(l.business)}</button>
       <div class="small mute">${[l.contact, l.value ? money(l.value) + ' a month' : '', l.followUp && isOpen(l) ? 'Follow up ' + nice(l.followUp) : ''].filter(Boolean).map(esc).join('<br>')}</div>
@@ -327,7 +328,7 @@ function form(title, fields, row, onSave, {del, button = 'Save'} = {}) {
   const d = $('#dlg');
   d.innerHTML = `<form><h2>${esc(title)}</h2><div class="fields">${fields.map(f => {
     const v = row[f.k] ?? f.def ?? '', at = `name="${f.k}" ${f.req ? 'required' : ''}`;
-    const input = f.type === 'select' ? `<select ${at}>${f.opts.map(o => { const [val, txt] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(val)}" ${String(val) === String(v) ? 'selected' : ''}>${esc(txt)}</option>`; }).join('')}</select>`
+    const input = f.type === 'select' ? `<select ${at}>${(v === '' || f.opts.some(o => String(Array.isArray(o) ? o[0] : o) === String(v)) ? f.opts : [...f.opts, v]).map(o => { const [val, txt] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(val)}" ${String(val) === String(v) ? 'selected' : ''}>${esc(txt)}</option>`; }).join('')}</select>`
       : f.type === 'area' ? `<textarea ${at}>${esc(v)}</textarea>`
       : f.type === 'photos' ? `<input type="file" id="files" accept="image/*" multiple>`
       : `<input type="${f.type}" ${at} value="${esc(v)}" ${f.type === 'number' ? 'min="0" step="any"' : ''} ${f.type === 'password' ? 'autocomplete="new-password"' : ''}>`;
@@ -390,6 +391,169 @@ function accountForm(a) {
     async x => { merge('Accounts', await call('saveAccount', x)); render(); toast('Instagram connected'); }, {button: a.id ? 'Save' : 'Connect', del: a.id && (async () => { await call('removeAccount', {id: a.id}); db.Accounts = db.Accounts.filter(z => z.id !== a.id); if (postTab === a.id) postTab = 'plan'; })});
 }
 
+/* ---------- import leads ---------- */
+const LEAD_FIELDS = [['business', 'Business'], ['contact', 'Contact person'], ['phone', 'Phone'], ['email', 'Email'], ['instagram', 'Instagram'], ['source', 'Where they came from'], ['value', 'Monthly value'], ['followUp', 'Follow up on'], ['stage', 'Stage'], ['notes', 'Notes']];
+let imp = null;
+
+async function unzip(buf) {
+  const v = new DataView(buf), bad = () => new Error('That Excel file could not be opened. Save it again as .xlsx or CSV and retry.');
+  let e = buf.byteLength - 22; while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw bad();
+  const files = {}; let p = v.getUint32(e + 16, true);
+  for (let n = v.getUint16(e + 10, true); n--;) {
+    const len = v.getUint16(p + 28, true), name = new TextDecoder().decode(new Uint8Array(buf, p + 46, len));
+    files[name] = {method: v.getUint16(p + 10, true), size: v.getUint32(p + 20, true), at: v.getUint32(p + 42, true)};
+    p += 46 + len + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+  }
+  return async name => {
+    const f = files[name]; if (!f) return null;
+    const data = new Uint8Array(buf, f.at + 30 + v.getUint16(f.at + 26, true) + v.getUint16(f.at + 28, true), f.size);
+    const text = f.method ? await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text() : new TextDecoder().decode(data);
+    return new DOMParser().parseFromString(text, 'application/xml');
+  };
+}
+const serialDate = n => new Date(Math.round((n - 25569) * 864e5)).toISOString().slice(0, 10);
+async function readXlsx(buf) {
+  const get = await unzip(buf), tags = (el, t) => el ? [...el.getElementsByTagNameNS('*', t)] : [];
+  const book = await get('xl/workbook.xml'); if (!book) throw new Error('That is not an Excel workbook.');
+  const textOf = el => tags(el, 't').filter(t => t.parentNode.localName !== 'rPh').map(t => t.textContent).join('');
+  const rels = Object.fromEntries(tags(await get('xl/_rels/workbook.xml.rels'), 'Relationship').map(r => [r.getAttribute('Id'), r.getAttribute('Target')]));
+  const strings = tags(await get('xl/sharedStrings.xml'), 'si').map(textOf), styles = await get('xl/styles.xml');
+  const custom = Object.fromEntries(tags(styles, 'numFmt').map(f => [f.getAttribute('numFmtId'), f.getAttribute('formatCode')]));
+  const isDate = tags(tags(styles, 'cellXfs')[0], 'xf').map(x => { const id = x.getAttribute('numFmtId'); return (id >= 14 && id <= 17) || id == 22 || /[yd]/i.test((custom[id] || '').replace(/"[^"]*"|\[[^\]]*\]|\\./g, '')); });
+  const base1904 = tags(book, 'workbookPr').some(w => /^(1|true)$/.test(w.getAttribute('date1904') || '')) ? 1462 : 0, sheets = [];
+  for (const s of tags(book, 'sheet')) {
+    const id = [...s.attributes].find(a => a.localName === 'id' && a.prefix)?.value, target = rels[id] || '';
+    const doc = await get(target.startsWith('/') ? target.slice(1) : 'xl/' + target);
+    const rows = tags(doc, 'row').map(r => { const out = []; let next = 0; tags(r, 'c').forEach(c => {
+      const ref = (c.getAttribute('r') || '').replace(/\d/g, ''), i = ref ? [...ref].reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1 : next; next = i + 1;
+      const t = c.getAttribute('t'), raw = tags(c, 'v')[0]?.textContent ?? '';
+      out[i] = t === 's' ? strings[raw] || '' : t === 'inlineStr' ? textOf(c) : t === 'e' || raw === '' ? '' : t === 'b' ? (raw === '1' ? 'Yes' : 'No') : t && t !== 'n' ? raw : isDate[c.getAttribute('s')] ? serialDate(Number(raw) + base1904) : String(Number(raw));
+    }); return Array.from(out, x => (x ?? '').trim()); });
+    if (rows.some(r => r.some(Boolean))) sheets.push({name: s.getAttribute('name'), rows});
+  }
+  return sheets;
+}
+function readCsv(text) {
+  text = text.replace(/^\uFEFF/, '');
+  const first = text.split(/\r?\n/).find(l => l.trim()) || '', sep = ['\t', ',', ';'].sort((a, b) => first.split(b).length - first.split(a).length)[0];
+  const rows = [[]]; let cell = '', quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) { if (ch !== '"') cell += ch; else if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false; }
+    else if (ch === '"' && !cell) quoted = true;
+    else if (ch === sep) { rows.at(-1).push(cell.trim()); cell = ''; }
+    else if (ch === '\n') { rows.at(-1).push(cell.trim()); cell = ''; rows.push([]); }
+    else if (ch !== '\r') cell += ch;
+  }
+  rows.at(-1).push(cell.trim());
+  return rows;
+}
+function guessField(h, used) {
+  h = h.toLowerCase().replace(/[_-]+/g, ' ').trim();
+  const f = /e ?mail/.test(h) ? 'email' : /phone|mobile|\bcell\b|\btel\b|telephone|whatsapp|contact (no|num)/.test(h) ? 'phone' : /insta|^ig\b/.test(h) ? 'instagram' : /follow ?up|next (call|contact|date)/.test(h) ? 'followUp'
+    : /type|category|address|hours|website|url|link|\bid\b/.test(h) ? '' : /source|came from/.test(h) ? 'source' : /stage|status/.test(h) ? 'stage' : /note|comment|remark/.test(h) ? 'notes' : /value|\bfee\b|price|amount|budget/.test(h) ? 'value'
+    : /owner|contact|person|manager|(first|last|full) name/.test(h) ? 'contact' : /business|company|shop|salon|store|client|^title$|^lead/.test(h) ? 'business' : /^names?$/.test(h) ? 'name' : '';
+  return f && (!used.includes(f) || f === 'contact') ? f : 'extra';
+}
+function importStart() {
+  if (!db.Pipelines.length) return toast('Create a pipeline first.');
+  const d = $('#dlg');
+  d.innerHTML = `<form><h2>Import leads</h2><div class="fields"><label class="full">Excel or CSV file<input type="file" id="impFile" accept=".xlsx,.xlsm,.csv,.tsv,.txt"></label>
+    <label class="full">Or paste rows from Google Sheets<textarea id="impText" placeholder="Copy the rows, with the column names, and paste them here"></textarea></label></div>
+    <p class="err" role="alert"></p><div class="foot"><div class="row"><button class="btn main">Next</button><button type="button" class="btn" data-act="close">Cancel</button></div></div></form>`;
+  $('form', d).onsubmit = async e => {
+    e.preventDefault(); const err = $('.err', d), b = $('.main', d), f = $('#impFile').files[0], pasted = $('#impText').value; b.disabled = true; err.textContent = '';
+    try {
+      let sheets;
+      if (f) {
+        if (f.size > 1e7) throw new Error('That file is over 10 MB. Split it into smaller files.');
+        const buf = await f.arrayBuffer(), head = new Uint8Array(buf.slice(0, 2));
+        if (/\.xls$/i.test(f.name) && head[0] !== 0x50) throw new Error('This is the old .xls format. Open it in Excel and save it as .xlsx, then import that.');
+        if (head[0] === 0x50 && head[1] === 0x4B) sheets = await readXlsx(buf);
+        else { let t; try { t = new TextDecoder('utf-8', {fatal: true}).decode(buf); } catch { t = new TextDecoder('windows-1252').decode(buf); } sheets = [{name: f.name, rows: readCsv(t)}]; }
+      } else if (pasted.trim()) sheets = [{name: 'Pasted rows', rows: readCsv(pasted)}];
+      else throw new Error('Choose a file or paste some rows.');
+      sheets = sheets.map(s => ({...s, rows: s.rows.filter(r => r.some(Boolean))})).filter(s => s.rows.length);
+      if (!sheets.length) throw new Error('No rows were found in there.');
+      imp = {sheets, sheet: 0, pipelineId: pipeId || db.Pipelines[0].id, stage: '', assignedTo: db.me.id}; useSheet(0); importMap();
+    } catch (x) { err.textContent = x.message; b.disabled = false; }
+  };
+  if (!d.open) d.showModal();
+}
+function useSheet(i) {
+  imp.sheet = i; const top = imp.sheets[i].rows[0];
+  imp.header = top.some(h => guessField(h, []) !== 'extra' && !/@|\d{5}/.test(h)); setColumns();
+}
+function setColumns() {
+  const rows = imp.sheets[imp.sheet].rows, width = Math.max(...rows.map(r => r.length)), used = [];
+  imp.body = imp.header ? rows.slice(1) : rows;
+  imp.cols = Array.from({length: width}, (_, i) => ({name: imp.header && rows[0][i] || 'Column ' + (i + 1), sample: imp.body.map(r => r[i]).find(Boolean) || ''}));
+  imp.cols.forEach(c => { c.to = !c.sample ? 'skip' : imp.header ? guessField(c.name, used) : 'extra'; used.push(c.to); });
+  const name = imp.cols.find(c => c.to === 'name');
+  if (name) name.to = used.includes('business') ? (used.includes('contact') ? 'extra' : 'contact') : 'business';
+  if (!imp.cols.some(c => c.to === 'business') && !imp.header && imp.cols[0]) imp.cols[0].to = 'business';
+}
+function readDate(v, dayFirst) {
+  let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(v), y, mo, d;
+  if (m) [, y, mo, d] = m;
+  else if ((m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})$/.exec(v))) { y = m[3].length === 2 ? '20' + m[3] : m[3]; [mo, d] = dayFirst ? [m[2], m[1]] : [m[1], m[2]]; }
+  else { const t = /[a-z]{3}/i.test(v) && /\d{4}/.test(v) ? new Date(v) : NaN; return isNaN(t) ? '' : t.toLocaleDateString('en-CA'); }
+  return mo >= 1 && mo <= 12 && d >= 1 && d <= new Date(y, mo, 0).getDate() ? `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}` : '';
+}
+function importRows() {
+  const stages = stagesOf(get('Pipelines', imp.pipelineId)), dates = imp.cols.findIndex(c => c.to === 'followUp');
+  const dayFirst = dates >= 0 && imp.body.some(r => Number((/^(\d{1,2})[-/.]\d{1,2}[-/.]\d+$/.exec(r[dates] || '') || [])[1]) > 12);
+  return imp.body.map(r => {
+    const l = {stage: imp.stage || stages[0], source: 'Imported list', assignedTo: imp.assignedTo}, notes = [];
+    imp.cols.forEach((c, i) => {
+      const v = r[i] || ''; if (!v || c.to === 'skip') return;
+      const keep = () => notes.push(c.name + ': ' + v);
+      if (c.to === 'extra') keep();
+      else if (c.to === 'notes') notes.unshift(v);
+      else if (c.to === 'contact') l.contact = l.contact ? l.contact + ' ' + v : v;
+      else if (c.to === 'stage') { const s = stages.find(x => x.toLowerCase() === v.toLowerCase()); s ? l.stage = s : keep(); }
+      else if (c.to === 'value') { const n = parseFloat(v.replace(/[^\d.]/g, '')); isNaN(n) ? keep() : l.value = n; }
+      else if (c.to === 'followUp') { const t = readDate(v, dayFirst); t ? l.followUp = t : keep(); }
+      else l[c.to] = v;
+    });
+    l.notes = notes.join('\n'); return l;
+  });
+}
+function importMap() {
+  const d = $('#dlg'), all = importRows(), good = all.filter(l => l.business), missing = all.length - good.length, p = get('Pipelines', imp.pipelineId), opt = (v, t, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(t)}</option>`;
+  const hasName = imp.cols.some(c => c.to === 'business'), keepTop = d.scrollTop;
+  d.innerHTML = `<form><h2>Match your columns</h2><div class="fields">
+    ${imp.sheets.length > 1 ? `<label class="full">Sheet<select data-imp="sheet">${imp.sheets.map((s, i) => opt(i, `${s.name} (${s.rows.length} rows)`, i === imp.sheet)).join('')}</select></label>` : ''}
+    <label>Pipeline<select data-imp="pipelineId">${db.Pipelines.map(x => opt(x.id, x.name, x.id === p.id)).join('')}</select></label>
+    <label>Start them in<select data-imp="stage">${stagesOf(p).map((s, i) => opt(s, s, imp.stage ? s === imp.stage : !i)).join('')}</select></label>
+    <label>Looked after by<select data-imp="assignedTo">${userOpts().map(([v, t]) => opt(v, t, v === imp.assignedTo)).join('')}</select></label>
+    <label>First row<select data-imp="header">${opt('yes', 'Column names', imp.header)}${opt('', 'Already a lead', !imp.header)}</select></label></div>
+    <div class="map">${imp.cols.map((c, i) => `<div><b>${esc(c.name)}</b><br><span class="small mute">${esc(c.sample) || 'Empty'}</span></div><select data-imp="col" data-i="${i}" aria-label="Use ${esc(c.name)} as">${LEAD_FIELDS.map(([v, t]) => opt(v, t, v === c.to)).join('')}${opt('extra', 'Add to notes', c.to === 'extra')}${opt('skip', 'Leave out', c.to === 'skip')}</select>`).join('')}</div>
+    ${good.length ? `<h2>First few leads</h2><div class="wrap"><table><thead><tr><th>Business</th><th>Contact</th><th>Phone</th><th>Follow up</th><th>Stage</th></tr></thead><tbody>${good.slice(0, 3).map(l => `<tr><td>${esc(l.business)}</td><td>${esc(l.contact)}</td><td>${esc(l.phone)}</td><td>${nice(l.followUp)}</td><td>${esc(l.stage)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    <p class="small mute">${missing && hasName ? `${missing} ${missing === 1 ? 'row has' : 'rows have'} no business name and will be left out. ` : ''}Leads already in your CRM are skipped.</p>
+    <p class="err" role="alert">${hasName ? '' : 'Choose which column holds the business name.'}</p>
+    <div class="foot"><div class="row"><button class="btn main" ${good.length ? '' : 'disabled'}>Import ${good.length} ${good.length === 1 ? 'lead' : 'leads'}</button><button type="button" class="btn" data-act="importLeads">Back</button></div><button type="button" class="btn" data-act="close">Cancel</button></div></form>`;
+  d.scrollTop = keepTop;
+  d.querySelectorAll('[data-imp]').forEach(el => el.onchange = () => {
+    const k = el.dataset.imp, i = el.dataset.i;
+    if (k === 'sheet') useSheet(Number(el.value));
+    else if (k === 'header') { imp.header = !!el.value; setColumns(); }
+    else if (k === 'col') { if (!['extra', 'skip', 'contact', 'notes'].includes(el.value)) imp.cols.forEach(c => { if (c.to === el.value) c.to = 'extra'; }); imp.cols[i].to = el.value; }
+    else { imp[k] = el.value; if (k === 'pipelineId') imp.stage = ''; }
+    importMap(); $(`[data-imp="${k}"]${i ? `[data-i="${i}"]` : ''}`, d)?.focus();
+  });
+  $('form', d).onsubmit = async e => {
+    e.preventDefault(); const b = $('.main', d), text = b.textContent; b.disabled = true; b.textContent = 'Importing…';
+    try {
+      if (good.length > 2000) throw new Error('Import up to 2,000 leads at a time. Split the file first.');
+      const r = await call('importLeads', {pipelineId: imp.pipelineId, rows: good});
+      db.Leads.push(...r.added); pipeId = imp.pipelineId; imp = null; page = 'pipeline'; render();
+      d.innerHTML = `<div class="in"><h2>${r.added.length} ${r.added.length === 1 ? 'lead' : 'leads'} imported</h2>${r.skipped.length ? `<p>${r.skipped.length} skipped because they are already in your CRM or repeated in the file:</p><p class="mute">${r.skipped.slice(0, 20).map(esc).join(', ')}${r.skipped.length > 20 ? ` and ${r.skipped.length - 20} more` : ''}</p>` : ''}<div class="row" style="margin-top:16px"><button class="btn main" data-act="close">Done</button></div></div>`;
+    } catch (x) { const p = $('.err', d); if (p) p.textContent = x.message === 'Unknown action.' ? 'Your Apps Script is still the old version. Paste in the new Code.gs and deploy it, then try again.' : x.message; b.textContent = text; b.disabled = false; }
+  };
+}
+
 /* ---------- actions ---------- */
 const A = {
   go(id) { page = id; if (id === 'posts' && postTab !== 'plan') return loadFeed(postTab); render(); scrollTo(0, 0); },
@@ -399,6 +563,7 @@ const A = {
   password() { form('Change password', [F('current', 'Current password', 'password', {req: 1, full: 1}), F('password', 'New password', 'password', {req: 1, full: 1, help: 'At least 8 characters.'})], {}, async x => { const r = await call('changePassword', x); token = r.token; store.set(token); toast('Password changed'); }); },
   newLead: () => leadForm({}), editLead: id => leadForm(get('Leads', id)),
   toClient(id) { const l = get('Leads', id); clientForm({business: l.business, contact: l.contact, phone: l.phone, email: l.email, instagram: l.instagram, monthly: l.value, assignedTo: l.assignedTo, notes: l.notes}, c => save('Leads', {id: l.id, clientId: c.id}, 'Client added')); },
+  importLeads: () => importStart(), importMap: () => importMap(),
   newPipe: () => pipeForm({}), editPipe: () => pipeForm(get('Pipelines', pipeId)),
   newClient: () => clientForm({}), editClient: id => clientForm(get('Clients', id)),
   viewClient(id) {
@@ -469,6 +634,7 @@ async function demoApi(action, d) {
     if (!r) { r = table === 'Users' ? {} : {...blank}; r.id = 'n' + Math.random().toString(36).slice(2); demo[table].push(r); }
     const {id, password, ...rest} = row; Object.assign(r, rest); const out = {...r}; if (staff && table === 'Clients') { delete out.monthly; delete out.setupFee; } return ok(out);
   }
+  if (action === 'importLeads') { const added = d.rows.map(r => ({clientId: '', ...r, pipelineId: d.pipelineId, id: 'n' + Math.random().toString(36).slice(2)})); demo.Leads.push(...added); return ok({added, skipped: []}); }
   if (action === 'remove') { demo[d.table] = demo[d.table].filter(r => r.id !== d.id); return ok(true); }
   if (action === 'upload') return ok({url: d.dataUrl});
   if (action === 'saveSettings') { Object.assign(demo.settings, d); return ok(true); }
