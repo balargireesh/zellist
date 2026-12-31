@@ -113,7 +113,13 @@ dialog form,dialog .in{padding:22px}
 .sheet .pre{white-space:pre-line}.sheet .bill{margin:26px 0 18px}
 .sheet th,.sheet td{padding:9px 6px}.sheet th{color:var(--text);border-bottom:2px solid var(--ink)}.sheet .r{text-align:right;white-space:nowrap}
 .sums{margin:14px 0 0 auto;width:min(290px,100%)}.sums div{display:flex;justify-content:space-between;gap:12px;padding:4px 6px}.sums .all{border-top:2px solid var(--ink);margin-top:6px;padding-top:9px;font-weight:750;font-size:17px}
-@media print{@page{margin:12mm}body{background:#fff}#shell{display:block}nav,.top,.demo,.noprint,#toast{display:none!important}main{padding:0!important}.split{display:block}.sheet{border-width:8px 0 0;padding:20px 0 0;border-radius:0}.sheet tr,.sums{break-inside:avoid}}
+.sec{border-top:1px solid var(--line);padding:9px 0;display:grid;gap:10px}
+.doc{font-size:14px;line-height:1.55}.doc>h2{margin-bottom:18px}.doc h3{font-size:15px;font-weight:700;margin:22px 0 6px;break-after:avoid}.doc p{margin:0 0 9px;orphans:2;widows:2}.doc ul,.doc ol{margin:0 0 9px;padding-left:24px}.doc li{margin-bottom:3px}
+.doc .tick{list-style:none;padding-left:2px}.tick li::before{content:"\2610";margin-right:8px}.tick .on::before{content:"\2611"}
+.blank{background:#FDF1B5;border-radius:3px;padding:0 5px}.rule{display:inline-block;width:min(150px,60%);border-bottom:1px solid var(--ink)}
+.signs{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:30px;break-inside:avoid}.signs>div{min-width:0;display:flex;flex-direction:column;gap:6px}.sig{height:74px;border-bottom:1px solid var(--ink);margin-top:auto}.sheet .sig img{max-height:72px;max-width:100%;margin:0}
+#pad{width:100%;border:2px dashed #B9C0C7;border-radius:8px;touch-action:none;display:block;margin:5px 0 12px;background:#fff}
+@media print{.blank{background:none;color:transparent;border-bottom:1px solid #22272C;border-radius:0}@page{margin:12mm}body{background:#fff}#shell{display:block}nav,.top,.demo,.noprint,#toast{display:none!important}main{padding:0!important}.split{display:block}.sheet{border-width:8px 0 0;padding:20px 0 0;border-radius:0}.sheet tr,.sums{break-inside:avoid}}
 @media(max-width:1080px){.split{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:820px){.sheet{padding:20px 16px}.line{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px}.line [data-l=desc]{grid-column:1/-1}
 
@@ -213,17 +219,17 @@ async function showLogin() {
 }
 async function start() {
   $('#app').innerHTML = '<p class="empty">Loading your data…</p>';
-  db = await call('load'); db.oldScript = !db.Invoices; db.Invoices ||= []; inv = null; invView = 'list'; page = 'home'; render();
+  db = await call('load'); db.oldScript = !db.Invoices; db.Invoices ||= []; db.oldAgreements = !db.Agreements; db.Agreements ||= []; agr = null; agrView = 'list'; inv = null; invView = 'list'; page = 'home'; render();
 }
 
 /* ---------- layout ---------- */
-const PAGES = {home:['Today', home], pipeline:['Pipeline', pipeline], clients:['Clients', clients], invoices:['Invoices', invoices], posts:['Posts', posts], reviews:['Reviews', reviews], work:['Daily work', work], settings:['Settings', settings]};
+const PAGES = {home:['Today', home], pipeline:['Pipeline', pipeline], clients:['Clients', clients], agreements:['Agreements', agreements], invoices:['Invoices', invoices], posts:['Posts', posts], reviews:['Reviews', reviews], work:['Daily work', work], settings:['Settings', settings]};
 function render() {
   if (!db) return;
   const waiting = db.Posts.filter(p => p.status === 'Needs approval').length;
   $('#app').innerHTML = `${DEMO ? '<div class="demo">Demo with made-up data. Nothing is saved.</div>' : ''}<div id="shell"><nav aria-label="Main">
     <div class="brand">Zellist<i></i></div>
-    ${Object.entries(PAGES).filter(([k]) => !['settings', 'invoices'].includes(k) || owner()).map(([k, [n]]) => `<button data-act="go" data-id="${k}" ${k === page ? 'aria-current="page"' : ''}>${n}${k === 'posts' && waiting && canPublish() ? `<span>${waiting}</span>` : ''}</button>`).join('')}
+    ${Object.entries(PAGES).filter(([k]) => !['settings', 'invoices', 'agreements'].includes(k) || owner()).map(([k, [n]]) => `<button data-act="go" data-id="${k}" ${k === page ? 'aria-current="page"' : ''}>${n}${k === 'posts' && waiting && canPublish() ? `<span>${waiting}</span>` : ''}</button>`).join('')}
     <div class="who">${esc(db.me.name)}, ${db.me.role}<br><button data-act="password">Password</button><button data-act="logout">Log out</button></div>
   </nav><main>${PAGES[page][1]()}</main></div>`;
   if (page === 'clients') listClients();
@@ -436,6 +442,138 @@ document.addEventListener('input', e => {
   drawSheet();
 });
 document.addEventListener('change', e => { if (e.target.id === 'logoFile' && e.target.files[0]) quiet(async () => { setup.logo = await prepareLogo(e.target.files[0]); render(); }); });
+
+/* ---------- agreements ---------- */
+let agr = null, agrView = 'list', agrFilter = 'All', openSec = -1;
+/* The starting template. Once you save your own template in the CRM, that one is used instead. */
+const AGREEMENT = {title: 'Client Service Agreement', sections: [
+  {"title": "Parties", "numbered": false, "text": "**Agreement Date:** [Agreement Date]\n\nThis Client Service Agreement (\"Agreement\") is entered into between:\n\n**SERVICE PROVIDER**\nBusiness Name: Zellist Digital Marketing\nBusiness Address: [Business Address]\nEmail: [Business Email]\nPhone: [Business Phone]\n\nHereinafter referred to as the \"Service Provider\".\n\n**CLIENT**\nBusiness Name: [Client Business Name]\nLegal Business Name: [Client Legal Name]\nRepresentative Name: [Client Representative]\nBusiness Address: [Client Address]\nEmail: [Client Email]\nPhone: [Client Phone]\n\nHereinafter referred to as the \"Client\".\n\nBoth parties agree to the following terms and conditions."},
+  {"title": "Purpose of Agreement", "numbered": true, "text": "The Service Provider agrees to provide digital marketing and related services to the Client according to the selected service package and the terms outlined in this Agreement.\n\nThe Client agrees to provide necessary information, access, cooperation and payment in accordance with this Agreement."},
+  {"title": "Scope of Services", "numbered": true, "text": "The Service Provider shall provide the following services as agreed by both parties.\n\n**Selected Services:**\n\n- [ ] Google Business Profile Management\n- [ ] Google Business Profile Optimization\n- [ ] Social Media Management\n- [ ] Social Media Content Creation\n- [ ] Photography and Videography\n- [ ] Website Development and Maintenance\n- [ ] Search Engine Optimization (SEO)\n- [ ] Meta Advertising Management\n- [ ] Google Advertising Management\n- [ ] Lead Generation\n\n**Detailed Deliverables:**\n\n[Detailed Deliverables]\n\nThe Service Provider is not obligated to provide services outside the agreed scope unless both parties approve the additional work and associated charges in writing."},
+  {"title": "Service Fees and Payment", "numbered": true, "text": "The Client agrees to pay the following fees:\n\nService Package: [Service Package]\nMonthly Service Fee: CAD $[Monthly Fee]\nOne-Time Setup Fee: CAD $[Setup Fee]\nAdditional Charges: [Additional Charges]\n\nApplicable taxes will be added where required by law.\n\n**Payment Terms:**\n\n1. Monthly payments must be made in advance.\n2. Payment is due on the [Payment Day] of each billing cycle.\n3. The Client is responsible for additional expenses approved in advance, including advertising budgets, third-party subscriptions and other external costs.\n4. The Service Provider may suspend services if payment remains outstanding.\n5. Work outside the agreed scope will be quoted and billed separately.\n\nPayment Method: [Payment Method: E-transfer / Credit Card / Bank Transfer / Other]"},
+  {"title": "Agreement Duration", "numbered": true, "text": "The Agreement will commence on:\n\n**Start Date:** [Start Date]\n\n**Initial Contract Term:** [Contract Term: Month-to-month / 3 months / 6 months / 12 months]\n\nFollowing the initial term, the Agreement will [After the First Term: renew automatically on a monthly basis / require renewal by mutual agreement].\n\nAny changes to the contract duration must be agreed upon in writing."},
+  {"title": "Client Responsibilities", "numbered": true, "text": "The Client agrees to:\n\n1. Provide accurate business information, images, logos and other necessary materials.\n2. Provide the required access to relevant business accounts and platforms.\n3. Review and approve content within a reasonable timeframe.\n4. Ensure that supplied materials do not infringe third-party intellectual property rights.\n5. Make payments according to the agreed schedule.\n6. Communicate changes, corrections and business updates promptly.\n7. Obtain all necessary permissions and consents relating to materials and information supplied to the Service Provider.\n\nDelays caused by the Client may affect the delivery schedule."},
+  {"title": "Content Approval and Revisions", "numbered": true, "text": "The Service Provider will submit content for approval where required by the agreed package.\n\nThe Client agrees to review submitted materials within [Review Days] business days.\n\nThe agreed package includes [Revision Rounds] rounds of revisions per deliverable.\n\nAdditional revisions or substantial changes may incur additional charges.\n\nIf the Client does not provide feedback within the specified review period, the delivery schedule may be adjusted accordingly."},
+  {"title": "Third-Party Platforms and Advertising", "numbered": true, "text": "The Client acknowledges that the Service Provider may work with third-party platforms, including:\n\n- Google\n- Meta (Facebook and Instagram)\n- WordPress\n- Other relevant digital platforms\n\nThe Service Provider does not control third-party platform policies, algorithm changes, account restrictions, technical outages or service interruptions.\n\nAdvertising budgets are separate from the Service Provider's management fees unless explicitly stated otherwise.\n\nThe Service Provider does not guarantee specific advertising results, rankings, leads, sales or revenue."},
+  {"title": "Intellectual Property and Ownership", "numbered": true, "text": "Upon full payment of all applicable fees, the Client will own the final custom deliverables created specifically for the Client under this Agreement, subject to any third-party licensing restrictions.\n\nThe Service Provider retains ownership of:\n\n- Pre-existing materials and templates.\n- Proprietary systems, processes and methodologies.\n- Internal tools and reusable resources.\n- Third-party software and licensed assets.\n\nThe Service Provider may display completed work in its portfolio or marketing materials unless the Client requests otherwise in writing.\n\nThe Client retains ownership of its existing business accounts, trademarks, logos and original materials."},
+  {"title": "Confidentiality", "numbered": true, "text": "Both parties agree to maintain the confidentiality of non-public business information shared during the Agreement.\n\nNeither party shall disclose confidential information to unauthorized third parties without written consent, except where disclosure is legally required.\n\nThis obligation will continue after termination of the Agreement."},
+  {"title": "Cancellation and Termination", "numbered": true, "text": "Either party may terminate this Agreement by providing [Notice Days] days' written notice.\n\nThe Service Provider may suspend or terminate services if:\n\n1. The Client fails to make payments.\n2. The Client repeatedly fails to cooperate.\n3. The Client requests unlawful or unethical activities.\n4. The Client materially breaches this Agreement and fails to remedy the breach after written notice.\n\nUpon termination:\n\n- Outstanding invoices must be paid.\n- Completed and paid-for deliverables will be provided to the Client.\n- Access to third-party accounts will remain under the Client's control.\n- Any prepaid fees for unperformed services will be handled according to the agreed refund terms and applicable law."},
+  {"title": "Limitation of Liability", "numbered": true, "text": "The Service Provider will perform the agreed services with reasonable care and professional diligence.\n\nHowever, the Service Provider shall not be responsible for:\n\n- Losses caused by third-party platform outages or policy changes.\n- Business losses resulting from market conditions.\n- Failure to achieve specific marketing or financial outcomes.\n- Issues resulting from inaccurate information supplied by the Client.\n- Unauthorized changes made by the Client or other third parties.\n\nTo the extent permitted by applicable law, the Service Provider's aggregate liability arising from this Agreement shall not exceed the total service fees paid by the Client during the three months preceding the event giving rise to the claim.\n\nNothing in this Agreement excludes liability that cannot legally be excluded."},
+  {"title": "Independent Contractor", "numbered": true, "text": "The Service Provider operates as an independent contractor.\n\nNothing in this Agreement creates an employment relationship, partnership, joint venture or agency relationship between the parties."},
+  {"title": "Amendments", "numbered": true, "text": "Any modifications to this Agreement must be documented and approved in writing by both parties.\n\nWritten approval may be provided through email or another mutually accepted written communication method."},
+  {"title": "Governing Law", "numbered": true, "text": "This Agreement shall be governed by the laws of the Province of British Columbia and the applicable federal laws of Canada.\n\nBoth parties agree that disputes will be addressed through good-faith negotiations before pursuing formal legal remedies."},
+  {"title": "Entire Agreement", "numbered": true, "text": "This Agreement represents the entire understanding between the parties regarding the services described herein and supersedes previous discussions or arrangements relating to those services.\n\nBoth parties acknowledge that they have read, understood and voluntarily agreed to the terms of this Agreement."}
+]};
+const FIELD = /\[([^\[\]\n]{2,300})\]/g;   // [Name] is a fill-in box, [Name: one / two] is a choice, [ ] and [x] are tick boxes
+const parseField = raw => { const m = /^([^:]{1,60}):\s*(.+ \/ .+)$/.exec(raw); return m ? {label: m[1].trim(), opts: m[2].split(' / ').map(o => o.trim())} : {label: raw.trim()}; };
+function agrFields(a) {
+  const out = new Map();
+  a.sections.forEach(s => { for (const m of s.text.matchAll(FIELD)) { const f = parseField(m[1]); if (!out.has(f.label) || f.opts) out.set(f.label, f); } });
+  return [...out.values()];
+}
+const isDateField = l => /\bdate$/i.test(l), isMoneyField = l => /\b(fee|price|amount)$/i.test(l);
+const agrValue = (l, v) => isDateField(l) && /^\d{4}-\d\d-\d\d$/.test(v) ? longDate(v) : isMoneyField(l) && v !== '' && !isNaN(v) ? Number(v).toLocaleString('en-CA', {minimumFractionDigits: 2, maximumFractionDigits: 2}) : v;
+const readAgreement = r => ({...r, values: JSON.parse(r.values || '{}'), sections: JSON.parse(r.sections || '[]'), signOwner: JSON.parse(r.signOwner || 'null'), signClient: JSON.parse(r.signClient || 'null'), dirty: false});
+const agrTemplate = () => structuredClone(db.agreementTemplate || AGREEMENT);
+const agrLocked = a => a.status === 'Signed' || a.status === 'Ended' || !!a.signClient;
+/* What the CRM already knows about a client, by box name. */
+function agrFill(clientId) {
+  const c = get('Clients', clientId), s = iset(), money = v => v === '' || v === undefined ? '' : String(v);
+  const own = {'Business Address': s.address, 'Business Email': s.email, 'Business Phone': s.phone};
+  if (!c) return own;
+  return {...own, 'Client Business Name': c.business, 'Client Representative': c.contact, 'Client Email': c.email, 'Client Phone': c.phone, 'Client Address': billFor(clientId).address, 'Monthly Fee': money(c.monthly), 'Setup Fee': money(c.setupFee), 'Start Date': c.startDate};
+}
+const keepFilled = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v));
+function blankAgreement(clientId = '') {
+  return {id: '', ...agrTemplate(), clientId, values: {'Agreement Date': day(), 'Review Days': '3', 'Notice Days': '30', ...keepFilled(agrFill(clientId))}, status: 'Draft', signOwner: null, signClient: null, dirty: false};
+}
+function showAgreement() { page = 'agreements'; agrView = 'edit'; openSec = -1; render(); scrollTo(0, 0); }
+function agreements() {
+  if (db.oldAgreements) return top_('Agreements') + `<div class="card">${empty(OLD_SCRIPT)}</div>`;
+  return agr && agrView !== 'list' ? agreementEdit() : agreementList();
+}
+const agrTag = a => tag(a.status, {Sent: 'info', Signed: 'good'}[a.status] || '');
+const agrName = a => a.clientName || clientName(a.clientId || 'x');
+function agreementList() {
+  const as = db.Agreements.filter(a => agrFilter === 'All' || a.status === agrFilter).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return top_('Agreements', `<select data-change="agrFilter" aria-label="Show">${['All', 'Draft', 'Sent', 'Signed', 'Ended'].map(s => `<option ${s === agrFilter ? 'selected' : ''}>${s}</option>`).join('')}</select><button class="btn" data-act="agrTemplate">Edit template</button>${add('newAgreement', 'New agreement')}`) +
+    `<div class="card wrap">${as.length ? `<table><thead><tr><th>Client</th><th>Agreement</th><th>Created</th><th>Status</th></tr></thead><tbody>${as.map(a => `<tr><td><button class="link" data-act="openAgreement" data-id="${a.id}">${esc(a.clientName || 'No client yet')}</button></td><td>${esc(a.title)}</td><td>${nice(a.createdAt.slice(0, 10))}</td><td>${agrTag(a)}</td></tr>`).join('')}</tbody></table>` : empty(db.Agreements.length ? 'No agreements here.' : 'No agreements yet. Each new one starts as a copy of your template.')}</div>`;
+}
+function agrFieldInputs() {
+  return agrFields(agr).map((f, i) => { const v = agr.values[f.label] ?? '', at = `data-v="${esc(f.label)}"`, long = /deliverables|description|details/i.test(f.label);
+    return `<label class="${long || /address/i.test(f.label) ? 'full' : ''}">${esc(f.label)}${long ? `<textarea ${at}>${esc(v)}</textarea>` : `<input ${at} value="${esc(v)}" type="${isDateField(f.label) && (!v || /^\d{4}-/.test(v)) ? 'date' : 'text'}" ${f.opts ? `list="opt${i}" placeholder="Choose or type"` : ''}>`}${f.opts ? `<datalist id="opt${i}">${f.opts.map(o => `<option value="${esc(o)}">`).join('')}</datalist>` : ''}</label>`; }).join('') || '<p class="mute full">This agreement has no fill-in boxes.</p>';
+}
+const agrChecks = () => agr.sections.flatMap((s, i) => s.text.split('\n').map((l, j) => [i, j, /^\s*[-*] \[( |x|X)\] (.*)$/.exec(l)]).filter(x => x[2]));
+function agreementEdit() {
+  const tpl = agrView === 'template', lock = !tpl && agrLocked(agr), checks = agrChecks(), known = db.Clients.filter(c => c.status !== 'Past' || c.id === agr.clientId);
+  const act = (a, t, more = '') => `<button class="btn" data-act="${a}" data-id="${agr.id || ''}" ${more}>${t}</button>`, mark = (st, t, more = '') => act('agreementStatus', t, `data-status="${st}" ${more}`);
+  const left = tpl ? '<p class="mute" style="margin:0">Changes here are used for new agreements only. Agreements you already made stay as they are.</p>'
+    : lock ? `<section class="card"><h2>${agr.status === 'Ended' ? 'This agreement has ended' : agr.status === 'Signed' ? 'Signed and locked' : 'Signed by the client and locked'}</h2><p class="mute" style="margin-bottom:0">The wording can no longer change. To change something, use Copy to new and have it signed again.</p></section>`
+    : `<section class="card"><h2>Fill in</h2><div class="fields"><label class="full">Client<select data-f="clientId"><option value="">Someone else</option>${known.map(c => `<option value="${c.id}" ${c.id === agr.clientId ? 'selected' : ''}>${esc(c.business)}</option>`).join('')}</select></label></div><div class="fields" id="agrFields">${agrFieldInputs()}</div></section>
+      ${checks.length ? `<section class="card"><h2>Tick what is included</h2><div class="checks" style="flex-direction:column;margin-top:10px">${checks.map(([i, j, m]) => `<label><input type="checkbox" data-tick="${i}.${j}" ${m[1] === ' ' ? '' : 'checked'}>${esc(m[2])}</label>`).join('')}</div></section>` : ''}`;
+  const words = lock ? '' : `<section class="card"><h2>${tpl ? 'Wording' : 'Wording for this client'}</h2><div class="fields" style="margin-bottom:6px"><label class="full">Title<input data-f="title" value="${esc(agr.title)}"></label></div>
+    ${agr.sections.map((s, i) => openSec === i ? `<div class="sec"><label>Section heading<input data-s="title" value="${esc(s.title)}"></label><label>Text<textarea data-s="text" style="min-height:260px">${esc(s.text)}</textarea></label><p class="small mute" style="margin:0">[Name] makes a fill-in box. [Term: 3 months / 6 months] gives choices. Start a line with - for a bullet, 1. for a number, or - [ ] for a tick box. Put ** around words to make them bold.</p>
+      <div class="checks"><label><input type="checkbox" data-s="numbered" ${s.numbered ? 'checked' : ''}>Number this section</label></div><div class="row"><button class="btn" data-act="openSection" data-id="-1">Close</button><button class="btn" data-act="moveSection" data-id="${i}" data-by="-1" ${i ? '' : 'disabled'}>Move up</button><button class="btn" data-act="moveSection" data-id="${i}" data-by="1" ${i < agr.sections.length - 1 ? '' : 'disabled'}>Move down</button><button class="btn danger" data-act="dropSection" data-id="${i}" data-sure="Tap again to delete">Delete</button></div></div>`
+      : `<div class="sec"><button class="link" data-act="openSection" data-id="${i}">${esc(s.title || 'Untitled section')}</button></div>`).join('')}<button class="btn" data-act="addSection" style="margin-top:12px">Add section</button></section>`;
+  const signs = tpl || agr.status === 'Ended' ? '' : `<section class="card"><h2>Sign</h2><p class="small mute">Sign on this screen, or print it, sign on paper and mark it signed.</p><div class="row">${agr.signOwner ? tag('You signed', 'good') : agr.status === 'Signed' ? '' : act('signAgreement', 'Sign as provider', 'data-who="owner"')}${agr.signClient ? tag('Client signed', 'good') : agr.status === 'Signed' ? '' : act('signAgreement', 'Client signs here', 'data-who="client"')}</div></section>`;
+  const mail = agr.values?.['Client Email'];
+  const bottom = `<section class="card"><div class="row">${lock ? '' : `<button class="btn main" data-act="${tpl ? 'saveTemplate' : 'saveAgreement'}">${tpl ? 'Save template' : 'Save agreement'}</button>`}${tpl ? '<button class="btn" data-act="resetTemplate" data-sure="Tap again to replace your wording">Go back to the original wording</button>' : ''}${agr.id ? act('printAgreement', 'Print or save PDF') + (mail ? `<a class="btn" style="text-decoration:none;color:inherit" href="${esc(agrMail(mail))}">Write email</a>` : '') : ''}</div>
+    ${agr.id ? `<div class="row" style="margin-top:8px">${agr.status === 'Draft' ? mark('Sent', 'Mark sent') : ''}${['Draft', 'Sent'].includes(agr.status) ? mark('Signed', 'Mark signed on paper', 'data-sure="Tap again to lock it"') : ''}${agr.status === 'Signed' ? mark('Ended', 'End agreement', 'data-sure="Tap again to end it"') : ''}${agr.status === 'Ended' ? mark('Signed', 'Make active again') : ''}${act('copyAgreement', 'Copy to new')}${agr.status === 'Draft' && !agr.signClient ? '<button class="btn danger" data-act="removeAgreement" data-id="' + agr.id + '" data-sure="Tap again to delete">Delete draft</button>' : ''}</div>` : ''}</section>`;
+  return top_(tpl ? 'Agreement template' : esc(agr.values['Client Business Name'] || 'New agreement'), `${agr.id ? agrTag(agr) : ''}<button class="btn" data-act="agreementList" data-sure="Leave without saving?">Back to agreements</button>`) +
+    `<div class="split"><div class="stack noprint">${left}${words}${signs}${bottom}</div><div class="sheet doc" id="sheet">${agreementSheet()}</div></div>`;
+}
+function agrMail(to) {
+  const v = agr.values, me = iset().bizName;
+  return `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(`${agr.title} for ${v['Client Business Name'] || 'your business'}`)}&body=${encodeURIComponent(`Hi ${v['Client Representative'] || v['Client Business Name'] || 'there'},\n\nThe agreement we talked about is attached, covering the services, fees and terms. Please read it through, and send me any questions or changes before you sign.\n\nThank you,\n${me}`)}`;
+}
+function agrText(text, vals) {
+  const inline = t => t.split(/(\[[^\[\]\n]{2,300}\])/).map((part, i) => { if (!(i % 2)) return esc(part);
+    const f = parseField(part.slice(1, -1)), v = agrValue(f.label, vals?.[f.label] ?? ''); return v ? esc(v).replace(/\n/g, '<br>') : `<span class="blank">${esc(f.label)}</span>`; }).join('').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  let html = '', open = '', para = [];
+  const flush = () => { if (para.length) html += `<p>${para.join('<br>')}</p>`; para = []; }, list = t => { if (open !== t) { if (open) html += `</${open.slice(0, 2)}>`; if (t) html += t === 'ul tick' ? '<ul class="tick">' : `<${t}>`; open = t; } };
+  text.split('\n').forEach(l => { let m;
+    if (!l.trim()) { flush(); return; }
+    if ((m = /^\s*[-*] \[( |x|X)\] (.*)$/.exec(l))) { flush(); list('ul tick'); html += `<li class="${m[1] === ' ' ? '' : 'on'}">${inline(m[2])}</li>`; }
+    else if ((m = /^\s*[-*] (.*)$/.exec(l))) { flush(); list('ul'); html += `<li>${inline(m[1])}</li>`; }
+    else if ((m = /^\s*\d+[.)] (.*)$/.exec(l))) { flush(); list('ol'); html += `<li>${inline(m[1])}</li>`; }
+    else { list(''); para.push(inline(l)); } });
+  flush(); list(''); return html;
+}
+function agreementSheet() {
+  const s = iset(); let n = 0;
+  const sign = (label, who, x) => `<div><b>${label}</b><div>${esc(who)}</div><div class="sig">${x ? `<img src="${imgUrl(x.img)}" alt="Signature of ${esc(x.name)}">` : ''}</div><div>Name: ${x ? esc(x.name) : '<span class="rule"></span>'}</div><div>Date: ${x ? longDate(x.date) : '<span class="rule"></span>'}</div></div>`;
+  return `${imgUrl(s.logo) ? `<img src="${imgUrl(s.logo)}" alt="">` : ''}<h2>${esc(agr.title)}</h2>${agr.sections.map(x => `<section>${x.title ? `<h3>${x.numbered ? ++n + '. ' : ''}${esc(x.title)}</h3>` : ''}${agrText(x.text, agr.values)}</section>`).join('')}
+    <div class="signs">${sign('Service Provider', '', agr.signOwner)}${sign('Client', agr.values?.['Client Business Name'] || '', agr.signClient)}</div>`;
+}
+document.addEventListener('input', e => {
+  const el = e.target, val = el.type === 'checkbox' ? el.checked : el.value, d = el.dataset;
+  if (page !== 'agreements' || !agr || agrView === 'list' || el.closest('dialog') || !(d.f || d.v || d.s || d.tick)) return;
+  agr.dirty = true;
+  if (d.f === 'clientId') { agr.clientId = val; Object.assign(agr.values, {...Object.fromEntries(Object.keys(agrFill(val)).map(k => [k, ''])), ...agrFill(val)}); render(); return; }
+  if (d.f) agr[d.f] = val;
+  if (d.v) agr.values[d.v] = val;
+  if (d.s) agr.sections[openSec][d.s] = val;
+  if (d.tick) { const [i, j] = d.tick.split('.'), ls = agr.sections[i].text.split('\n'); ls[j] = ls[j].replace(/\[( |x|X)\]/, val ? '[x]' : '[ ]'); agr.sections[i].text = ls.join('\n'); const t = $('[data-s=text]'); if (t && openSec == i) t.value = agr.sections[i].text; }
+  $('#sheet').innerHTML = agreementSheet();
+});
+function signPad(who) {
+  const d = $('#dlg'), v = agr.values, mine = who === 'owner';
+  d.innerHTML = `<form><h2>${mine ? 'Sign as provider' : 'Client signature'}</h2><p class="mute">${mine ? 'Sign for your business.' : `By signing, ${esc(v['Client Business Name'] || 'the client')} agrees to the ${esc(agr.title)} shown on this screen. It cannot be changed after this.`}</p>
+    <label>Full legal name<input name="name" required value="${esc(mine ? '' : v['Client Representative'] || '')}"></label><label style="margin-top:12px">Signature</label><canvas id="pad" width="1000" height="320" role="img" aria-label="Draw your signature here"></canvas>
+    <p class="err" role="alert"></p><div class="foot"><div class="row"><button class="btn main">Sign</button><button type="button" class="btn" id="wipe">Clear</button></div><button type="button" class="btn" data-act="close">Cancel</button></div></form>`;
+  const c = $('#pad'), x = c.getContext('2d'); let down = false, length = 0, last;
+  x.lineWidth = 5; x.lineCap = x.lineJoin = 'round'; x.strokeStyle = '#22272C';
+  const at = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
+  c.onpointerdown = e => { e.preventDefault(); down = true; $('.err', d).textContent = ''; try { c.setPointerCapture(e.pointerId); } catch {} last = at(e); };
+  c.onpointermove = e => { if (!down) return; const p = at(e); x.beginPath(); x.moveTo(...last); x.lineTo(...p); x.stroke(); length += Math.hypot(p[0] - last[0], p[1] - last[1]); last = p; };
+  c.onpointerup = c.onpointercancel = () => { down = false; };
+  $('#wipe').onclick = () => { x.clearRect(0, 0, c.width, c.height); length = 0; };
+  $('form', d).onsubmit = async e => { e.preventDefault(); const b = $('.main', d), err = $('.err', d); if (length < 60) { err.textContent = 'Draw your signature in the box.'; return; } b.disabled = true;
+    try { const small = document.createElement('canvas'); small.width = 500; small.height = 160; small.getContext('2d').drawImage(c, 0, 0, 500, 160);
+      const r = await call('signAgreement', {id: agr.id, who, name: $('[name=name]', d).value, img: small.toDataURL('image/png')}); merge('Agreements', r); agr = readAgreement(r); d.close(); render(); toast(r.status === 'Signed' ? 'Signed by both sides' : 'Signature saved'); }
+    catch (z) { err.textContent = z.message; b.disabled = false; } };
+  d.showModal();
+}
 
 /* ---------- reviews ---------- */
 function reviews() {
@@ -711,11 +849,26 @@ const A = {
   viewClient(id) {
     const c = get('Clients', id), rs = db.Reviews.filter(r => r.clientId === id), ps = db.Posts.filter(p => p.clientId === id), ts = db.Tasks.filter(t => t.clientId === id && t.status !== 'Done');
     const line = (k, v) => v ? `<li><span class="mute">${k}</span><div style="text-align:right">${v}</div></li>` : '';
-    $('#dlg').innerHTML = `<div class="in"><div class="row"><h2>${esc(c.business)}</h2>${tag(c.status, statusKind(c.status))}</div><ul class="list">${line('Contact', esc(c.contact))}${line('Phone', c.phone && `<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>`)}${line('Email', c.email && `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`)}${line('Instagram', esc(c.instagram))}${line('Website', c.website && `<a href="${safeUrl(c.website)}" target="_blank" rel="noopener">${esc(c.website)}</a>`)}${line('Google', c.googleUrl && `<a href="${safeUrl(c.googleUrl)}" target="_blank" rel="noopener">Open profile</a>`)}${line('Services', esc(c.services))}${owner() ? line('Fees', `${money(c.monthly)} a month, ${money(c.setupFee)} setup`) : ''}${owner() && db.Invoices.some(i => i.clientId === id) ? line('Invoices', `${db.Invoices.filter(i => i.clientId === id && i.status !== 'Void').length} made, ${cash(sumOf(unpaid().filter(i => i.clientId === id)))} unpaid`) : ''}${line('Client since', nice(c.startDate))}${line('Looked after by', esc(userName(c.assignedTo)))}${line('Reviews', rs.length ? `${avg(rs)} average from ${rs.length}` : 'None yet')}${line('Posts', `${ps.filter(p => p.status === 'Published').length} published, ${ps.filter(p => p.status !== 'Published').length} planned`)}${line('Open tasks', ts.length ? ts.map(t => esc(t.title)).join('<br>') : 'None')}${line('Notes', esc(c.notes))}</ul><div class="row" style="margin-top:16px"><button class="btn main" data-act="editClient" data-id="${id}">Edit</button>${owner() ? `<button class="btn" data-act="newInvoice" data-id="${id}">Create invoice</button>` : ''}<button class="btn" data-act="close">Close</button></div></div>`;
+    $('#dlg').innerHTML = `<div class="in"><div class="row"><h2>${esc(c.business)}</h2>${tag(c.status, statusKind(c.status))}</div><ul class="list">${line('Contact', esc(c.contact))}${line('Phone', c.phone && `<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>`)}${line('Email', c.email && `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`)}${line('Instagram', esc(c.instagram))}${line('Website', c.website && `<a href="${safeUrl(c.website)}" target="_blank" rel="noopener">${esc(c.website)}</a>`)}${line('Google', c.googleUrl && `<a href="${safeUrl(c.googleUrl)}" target="_blank" rel="noopener">Open profile</a>`)}${line('Services', esc(c.services))}${owner() ? line('Fees', `${money(c.monthly)} a month, ${money(c.setupFee)} setup`) : ''}${owner() && db.Invoices.some(i => i.clientId === id) ? line('Invoices', `${db.Invoices.filter(i => i.clientId === id && i.status !== 'Void').length} made, ${cash(sumOf(unpaid().filter(i => i.clientId === id)))} unpaid`) : ''}${owner() && db.Agreements.some(a => a.clientId === id) ? line('Agreement', db.Agreements.filter(a => a.clientId === id).map(a => `<button class="link" data-act="openAgreement" data-id="${a.id}">${esc(a.title)}</button> ${agrTag(a)}`).join('<br>')) : ''}${line('Client since', nice(c.startDate))}${line('Looked after by', esc(userName(c.assignedTo)))}${line('Reviews', rs.length ? `${avg(rs)} average from ${rs.length}` : 'None yet')}${line('Posts', `${ps.filter(p => p.status === 'Published').length} published, ${ps.filter(p => p.status !== 'Published').length} planned`)}${line('Open tasks', ts.length ? ts.map(t => esc(t.title)).join('<br>') : 'None')}${line('Notes', esc(c.notes))}</ul><div class="row" style="margin-top:16px"><button class="btn main" data-act="editClient" data-id="${id}">Edit</button>${owner() ? `<button class="btn" data-act="newInvoice" data-id="${id}">Create invoice</button><button class="btn" data-act="newAgreement" data-id="${id}">Create agreement</button>` : ''}<button class="btn" data-act="close">Close</button></div></div>`;
     $('#dlg').showModal();
   },
   newPost: () => postForm({}), editPost: id => { const p = get('Posts', id); ['Published', 'Publishing'].includes(p.status) ? A.go('posts') : postForm(p); },
   async publish(id, b) { if (!sure(b)) return; b.disabled = true; b.textContent = 'Posting…'; const p = await call('publish', {id}); merge('Posts', p); render(); toast(p.status === 'Published' ? 'Posted to Instagram' : 'Instagram did not accept it. See the post for why.'); },
+  newAgreement(id) { if (db.oldAgreements) return toast(OLD_SCRIPT); if ($('#dlg').open) $('#dlg').close(); agr = blankAgreement(id); showAgreement(); },
+  openAgreement(id) { if ($('#dlg').open) $('#dlg').close(); agr = readAgreement(get('Agreements', id)); showAgreement(); },
+  copyAgreement(id) { agr = {...readAgreement(get('Agreements', id)), id: '', status: 'Draft', signOwner: null, signClient: null, dirty: true}; agr.values['Agreement Date'] = day(); showAgreement(); toast('Copied. Make your changes, then save.'); },
+  agreementList(id, b) { if (agr?.dirty && !sure(b)) return; agr = null; agrView = 'list'; render(); scrollTo(0, 0); },
+  agrTemplate() { agr = {...agrTemplate(), dirty: false}; agrView = 'template'; openSec = -1; render(); scrollTo(0, 0); },
+  resetTemplate(id, b) { if (!sure(b)) return; agr = {...structuredClone(AGREEMENT), dirty: true}; openSec = -1; render(); toast('Original wording is back. Save to keep it.'); },
+  async saveTemplate(id, b) { b.disabled = true; db.agreementTemplate = await call('saveTemplate', {title: agr.title, sections: agr.sections}); agr = null; agrView = 'list'; render(); toast('Template saved'); },
+  openSection(i) { openSec = Number(i); render(); }, addSection() { agr.sections.push({title: 'New section', numbered: true, text: ''}); agr.dirty = true; openSec = agr.sections.length - 1; render(); },
+  moveSection(i, b) { i = Number(i); const j = i + Number(b.dataset.by), s = agr.sections; [s[i], s[j]] = [s[j], s[i]]; agr.dirty = true; openSec = j; render(); },
+  dropSection(i, b) { if (!sure(b)) return; agr.sections.splice(i, 1); agr.dirty = true; openSec = -1; render(); },
+  async saveAgreement(id, b) { b.disabled = true; const {values, sections, title, clientId} = agr, used = new Set(agrFields(agr).map(f => f.label)); const r = await call('saveAgreement', {id: agr.id, title, clientId, sections, values: Object.fromEntries(Object.entries(values).filter(([k]) => used.has(k)))}); merge('Agreements', r); agr = readAgreement(r); render(); toast('Agreement saved'); },
+  signAgreement(id, b) { if (!agr.id || agr.dirty) return toast('Save the agreement first.'); const left = agrFields(agr).filter(f => !agr.values[f.label]); if (b.dataset.who === 'client' && left.length && !b.dataset.ok) { b.dataset.ok = 1; return toast('Still empty: ' + left.map(f => f.label).join(', ') + '. Tap again to sign anyway.'); } signPad(b.dataset.who); },
+  async agreementStatus(id, b) { if (agr.dirty) return toast('Save your changes first.'); if (b.dataset.sure && !sure(b)) return; b.disabled = true; const r = await call('agreementStatus', {id, status: b.dataset.status}); merge('Agreements', r); agr = readAgreement(r); render(); toast('Agreement marked ' + r.status.toLowerCase()); },
+  async removeAgreement(id, b) { if (!sure(b)) return; b.disabled = true; await call('removeAgreement', {id}); db.Agreements = db.Agreements.filter(a => a.id !== id); agr = null; agrView = 'list'; render(); toast('Draft deleted'); },
+  printAgreement() { if (agr.dirty) return toast('Save the agreement first.'); const old = document.title; document.title = `${agr.title} ${agr.clientName}`; print(); document.title = old; },
   newInvoice(id) { if (db.oldScript) return toast(OLD_SCRIPT); if ($('#dlg').open) $('#dlg').close(); inv = blankInvoice(id); showInvoice(); },
   openInvoice(id) { inv = readInvoice(get('Invoices', id)); showInvoice(); },
   copyInvoice(id) { const s = iset(); inv = {...readInvoice(get('Invoices', id)), id: '', status: 'Draft', paidAt: '', number: nextNumber(), date: day(), due: day(Number(s.dueDays) || 0), dirty: true}; showInvoice(); toast('Copied. Check the lines and dates, then save.'); },
@@ -750,6 +903,8 @@ document.addEventListener('change', e => {
   const k = e.target.dataset.change, v = e.target.value;
   if (k === 'pipe') { pipeId = v; render(); }
   if (k === 'stage') quiet(() => moveLead(e.target.dataset.id, v));
+  if (k === 'agrFilter') { agrFilter = v; render(); }
+  if (page === 'agreements' && e.target.dataset.s === 'text') setTimeout(() => { const f = $('#agrFields'); if (f && agr) f.innerHTML = agrFieldInputs(); }, 250);
   if (k === 'invFilter') { invFilter = v; render(); }
   if (k === 'clientFilter') { clientFilter = v; listClients(); }
   if (k === 'postTab') { postTab = v; v === 'plan' ? render() : loadFeed(v); }
@@ -777,7 +932,7 @@ function demoData() {
     Reviews: [{id:'r1', clientId:'c1', platform:'Google', reviewer:'Sam P.', rating:5, text:'Best gel set I have had in years.', date:day(-1), replied:'', reply:''}, {id:'r2', clientId:'c2', platform:'Google', reviewer:'Jo K.', rating:3, text:'Good cut, long wait.', date:day(-3), replied:'', reply:''}, {id:'r3', clientId:'c3', platform:'Google', reviewer:'Ana L.', rating:5, text:'So friendly and careful.', date:day(-6), replied:'yes', reply:'Thank you, Ana!'}],
     Tasks: [{id:'t1', title:'Take new photos', clientId:'c1', assignedTo:'u2', due:day(), status:'Open', notes:'', createdBy:'u1'}, {id:'t2', title:'Send proposal to Blush Beauty', clientId:'', assignedTo:'u1', due:day(), status:'Open', notes:'', createdBy:'u1'}, {id:'t3', title:'Fix opening hours on Google', clientId:'c2', assignedTo:'u2', due:day(-1), status:'Done', notes:'', createdBy:'u1'}],
     DailyLog: [{id:'d1', userId:'u2', date:day(-1), calls:12, messages:20, visits:3, notes:'Two shops asked for prices.'}, {id:'d2', userId:'u1', date:day(-2), calls:5, messages:10, visits:4, notes:'Met Tara at Blush Beauty.'}],
-    Accounts: [{id:'a1', name:'@demo_account', igId:'1', clientId:'', connected:true}], settings: {businessName:'Zellist Digital', monthlyGoal:'10000'}, Activity: [], invoiceSettings: {nextNumber: 4, products: [{id:'s1', name:'Website setup', price:600}]},
+    Accounts: [{id:'a1', name:'@demo_account', igId:'1', clientId:'', connected:true}], settings: {businessName:'Zellist Digital', monthlyGoal:'10000'}, Activity: [], Agreements: [], agreementTemplate: null, invoiceSettings: {nextNumber: 4, products: [{id:'s1', name:'Website setup', price:600}]},
     Invoices: [['i1', 'INV-0001', 'c1', 'Maple Nail Studio', -40, -26, 250, 'Paid'], ['i2', 'INV-0002', 'c2', 'Northside Barbers', -20, -6, 150, 'Sent'], ['i3', 'INV-0003', 'c3', 'Lotus Brow Bar', -2, 12, 500, 'Sent']].map(([id, number, clientId, name, d, due, total, status]) => ({...base, id, number, clientId, billTo: JSON.stringify({name, email: 'hello@example.com', address: '123 Main St, Abbotsford, BC'}), date: day(d), due: day(due), items: JSON.stringify([{desc: 'Monthly service', qty: 1, price: total, taxes: []}]), discount: 0, notes: 'Thank you for your business!', currency: 'CAD', total, status, paidAt: status === 'Paid' ? day(-28) : ''}))
   };
 }
@@ -788,12 +943,17 @@ async function demoApi(action, d) {
   if (action === 'login') { demoMe = demo.Users.find(u => u.username === d.username); return demoMe && d.password === 'demo' ? ok({token: 'demo', me: demoMe}) : no('In the demo, use the buttons below.'); }
   if (!demoMe) return {ok: false, error: 'Please log in again.', signedOut: true};
   const staff = demoMe.role !== 'owner';
-  if (/nvoice/.test(action) && staff) return no('Only the owner can do that.');
+  if (/nvoice|greement|emplate/.test(action) && staff) return no('Only the owner can do that.');
+  if (action === 'saveAgreement') { let r = demo.Agreements.find(a => a.id === d.id); if (!r) demo.Agreements.push(r = {id: 'n' + rid(), status: 'Draft', signClient: '', createdAt: day()}); Object.assign(r, {title: d.title, clientId: d.clientId, clientName: d.values['Client Business Name'] || '', values: JSON.stringify(d.values), sections: JSON.stringify(d.sections), signOwner: ''}); return ok(r); }
+  if (action === 'signAgreement') { const r = demo.Agreements.find(a => a.id === d.id); r[d.who === 'owner' ? 'signOwner' : 'signClient'] = JSON.stringify({name: d.name, date: day(), img: d.img}); if (r.signOwner && r.signClient) r.status = 'Signed'; return ok(r); }
+  if (action === 'agreementStatus') { const r = demo.Agreements.find(a => a.id === d.id); r.status = d.status; return ok(r); }
+  if (action === 'removeAgreement') { demo.Agreements = demo.Agreements.filter(a => a.id !== d.id); return ok(true); }
+  if (action === 'saveTemplate') { demo.agreementTemplate = {title: d.title, sections: d.sections}; return ok(demo.agreementTemplate); }
   if (action === 'saveInvoice') { if (!d.billTo.name) return no('Choose a client or fill in who the invoice is for.'); if (!d.items.length) return no('Add at least one line to the invoice.'); let r = demo.Invoices.find(i => i.id === d.id); if (!r) demo.Invoices.push(r = {id: 'n' + rid(), status: 'Draft', paidAt: ''}); const {id, status, paidAt, dirty, ...rest} = d; Object.assign(r, rest, {total: invoiceTotals(d).total, billTo: JSON.stringify(d.billTo), items: JSON.stringify(d.items)}); return ok({invoice: r, nextNumber: demo.Invoices.length + 1}); }
   if (action === 'invoiceStatus') { const r = demo.Invoices.find(i => i.id === d.id); r.status = d.status; r.paidAt = d.status === 'Paid' ? day() : ''; return ok(r); }
   if (action === 'removeInvoice') { demo.Invoices = demo.Invoices.filter(i => i.id !== d.id); return ok(true); }
   if (action === 'saveInvoiceSettings') { demo.invoiceSettings = {...d.settings, logo: d.logo}; return ok(true); }
-  if (action === 'load') { const o = structuredClone({...demo, me: demoMe}); if (staff) { o.Invoices = []; delete o.invoiceSettings; o.Clients.forEach(c => { delete c.monthly; delete c.setupFee; }); o.Tasks = o.Tasks.filter(t => t.assignedTo === demoMe.id || t.createdBy === demoMe.id); o.DailyLog = o.DailyLog.filter(l => l.userId === demoMe.id); } return ok(o); }
+  if (action === 'load') { const o = structuredClone({...demo, me: demoMe}); if (staff) { o.Invoices = []; o.Agreements = []; delete o.agreementTemplate; delete o.invoiceSettings; o.Clients.forEach(c => { delete c.monthly; delete c.setupFee; }); o.Tasks = o.Tasks.filter(t => t.assignedTo === demoMe.id || t.createdBy === demoMe.id); o.DailyLog = o.DailyLog.filter(l => l.userId === demoMe.id); } return ok(o); }
   if (action === 'save' || action === 'saveUser') {
     const table = d.table || 'Users', row = d.row || d, blank = {clientId:'', stage:'', scheduledAt:'', publishedAt:'', error:'', permalink:'', date:'', createdBy: demoMe.id, userId: demoMe.id};
     let r = demo[table].find(x => x.id === row.id);
