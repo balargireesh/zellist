@@ -113,6 +113,7 @@ dialog form,dialog .in{padding:22px}
 .sheet .pre{white-space:pre-line}.sheet .bill{margin:26px 0 18px}
 .sheet th,.sheet td{padding:9px 6px}.sheet th{color:var(--text);border-bottom:2px solid var(--ink)}.sheet .r{text-align:right;white-space:nowrap}
 .sums{margin:14px 0 0 auto;width:min(290px,100%)}.sums div{display:flex;justify-content:space-between;gap:12px;padding:4px 6px}.sums .all{border-top:2px solid var(--ink);margin-top:6px;padding-top:9px;font-weight:750;font-size:17px}
+.nums{display:grid;grid-template-columns:minmax(0,1fr) 96px 96px;gap:8px 10px;align-items:center}.nums b{font-size:13px}
 .sec{border-top:1px solid var(--line);padding:9px 0;display:grid;gap:10px}
 .doc{font-size:14px;line-height:1.55}.doc>h2{margin-bottom:18px}.doc h3{font-size:15px;font-weight:700;margin:22px 0 6px;break-after:avoid}.doc p{margin:0 0 9px;orphans:2;widows:2}.doc ul,.doc ol{margin:0 0 9px;padding-left:24px}.doc li{margin-bottom:3px}
 .doc .tick{list-style:none;padding-left:2px}.tick li::before{content:"\2610";margin-right:8px}.tick .on::before{content:"\2611"}
@@ -219,11 +220,11 @@ async function showLogin() {
 }
 async function start() {
   $('#app').innerHTML = '<p class="empty">Loading your data…</p>';
-  db = await call('load'); db.oldScript = !db.Invoices; db.Invoices ||= []; db.oldAgreements = !db.Agreements; db.Agreements ||= []; agr = null; agrView = 'list'; inv = null; invView = 'list'; page = 'home'; render();
+  db = await call('load'); db.oldScript = !db.Invoices; db.Invoices ||= []; db.oldAgreements = !db.Agreements; db.Agreements ||= []; db.oldReports = !db.Reports; db.Reports ||= []; rep = null; repMonth = ''; agr = null; agrView = 'list'; inv = null; invView = 'list'; page = 'home'; render();
 }
 
 /* ---------- layout ---------- */
-const PAGES = {home:['Today', home], pipeline:['Pipeline', pipeline], clients:['Clients', clients], agreements:['Agreements', agreements], invoices:['Invoices', invoices], posts:['Posts', posts], reviews:['Reviews', reviews], work:['Daily work', work], settings:['Settings', settings]};
+const PAGES = {home:['Today', home], pipeline:['Pipeline', pipeline], clients:['Clients', clients], agreements:['Agreements', agreements], invoices:['Invoices', invoices], posts:['Posts', posts], reviews:['Reviews', reviews], reports:['Reports', reports], work:['Daily work', work], settings:['Settings', settings]};
 function render() {
   if (!db) return;
   const waiting = db.Posts.filter(p => p.status === 'Needs approval').length;
@@ -256,6 +257,7 @@ function home() {
     <section class="card"><h2>Follow up today</h2>${follow.length ? `<ul class="list">${follow.map(l => `<li><div><button class="link" data-act="editLead" data-id="${l.id}">${esc(l.business)}</button><div class="small mute">${esc(l.stage)}${l.phone ? `, <a href="tel:${esc(l.phone)}">${esc(l.phone)}</a>` : ''}</div></div>${tag(l.followUp < day() ? 'Late, ' + nice(l.followUp) : 'Today', l.followUp < day() ? 'bad' : 'warn')}</li>`).join('')}</ul>` : empty('No follow-ups due. Set a follow-up date on a lead and it shows up here.')}</section>
     <section class="card"><h2>My tasks</h2>${taskList(tasks, 'Nothing due today.')}</section>
     ${late().length ? `<section class="card full"><h2>Overdue invoices</h2><ul class="list">${late().map(i => `<li><div><button class="link" data-act="openInvoice" data-id="${i.id}">${esc(billTo(i).name)}</button><div class="small mute">${esc(i.number)}, was due ${nice(i.due)}</div></div><b class="num">${cash(i.total, i.currency)}</b></li>`).join('')}</ul></section>` : ''}
+    ${reportsDue().length ? `<section class="card full"><h2>${monthName(lastMonth())} reports to send</h2><ul class="list">${reportsDue().map(c => `<li><div>${esc(c.business)}</div><button class="btn" data-act="openReport" data-id="${c.id}" data-month="${lastMonth()}">${reportFor(c.id, lastMonth()) ? 'Finish report' : 'Make report'}</button></li>`).join('')}</ul></section>` : ''}
     <section class="card"><h2>Coming posts</h2>${next.length ? `<ul class="list">${next.map(p => `<li><div><button class="link" data-act="editPost" data-id="${p.id}">${esc(clientName(p.clientId))}</button><div class="small mute">${nice(p.scheduledAt) || 'No time set'}</div></div>${tag(p.status, statusKind(p.status))}</li>`).join('')}</ul>` : empty('No posts planned yet.')}</section>
     <section class="card"><h2>Reviews to answer</h2>${unanswered.length ? `<ul class="list">${unanswered.slice(0, 6).map(r => `<li><div><button class="link" data-act="editReview" data-id="${r.id}">${esc(clientName(r.clientId))}</button><div class="small mute">${esc(r.reviewer)}, ${esc(r.platform)}</div></div>${tag(r.rating + ' of 5', r.rating <= 3 ? 'bad' : 'good')}</li>`).join('')}</ul>` : empty('Every review has a reply.')}</section>
   </div>`;
@@ -575,6 +577,87 @@ function signPad(who) {
   d.showModal();
 }
 
+/* ---------- monthly reports ---------- */
+let rep = null, repMonth = '';
+const NUMBERS = [['calls', 'Taps on Call from Google'], ['directions', 'Direction requests'], ['clicks', 'Website clicks from Google'], ['visitors', 'Website visitors'], ['bookings', 'Booking and contact clicks'], ['reviews', 'New reviews'], ['rating', 'Average rating']];
+const monthBy = (m, n) => { const [y, k] = m.split('-').map(Number), d = new Date(y, k - 1 + n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+const lastMonth = () => monthBy(day().slice(0, 7), -1);
+const monthName = (m, short) => new Date(m + '-15T12:00').toLocaleDateString('en-CA', {month: short ? 'short' : 'long', year: 'numeric'});
+const readReport = r => ({...r, numbers: JSON.parse(r.numbers || '{}'), dirty: false});
+const reportFor = (clientId, m) => db.Reports.find(r => r.clientId === clientId && r.month === m);
+/* A client needs a report for a month if they had already started by then. */
+const inMonth = (c, m) => !c.startDate || c.startDate.slice(0, 7) <= m;
+const reportsDue = () => db.oldReports ? [] : db.Clients.filter(c => c.status === 'Active' && inMonth(c, lastMonth()) && reportFor(c.id, lastMonth())?.status !== 'Sent');
+/* What the CRM already knows: reviews you logged for this client. */
+function reviewNumbers(clientId, m) {
+  const rs = db.Reviews.filter(r => r.clientId === clientId && r.date && r.date.slice(0, 7) <= m), fresh = rs.filter(r => r.date.startsWith(m));
+  return rs.length ? {reviews: String(fresh.length), rating: avg(rs)} : {};
+}
+function openReport(clientId, m) {
+  const saved = reportFor(clientId, m);
+  if (saved) rep = readReport(saved);
+  else {
+    const before = reportFor(clientId, monthBy(m, -1)), was = before ? readReport(before).numbers : {}, now = reviewNumbers(clientId, m), old = reviewNumbers(clientId, monthBy(m, -1));
+    rep = {id: '', clientId, month: m, status: 'Draft', best: '', done: '', next: '', dirty: false, numbers: Object.fromEntries(NUMBERS.map(([k]) => [k, {was: was[k]?.now || old[k] || '', now: now[k] || ''}]))};
+  }
+  page = 'reports'; render(); scrollTo(0, 0);
+}
+function reports() {
+  if (db.oldReports) return top_('Reports') + `<div class="card">${empty(OLD_SCRIPT)}</div>`;
+  if (rep) return reportEdit();
+  repMonth ||= lastMonth();
+  const cs = db.Clients.filter(c => reportFor(c.id, repMonth) || (c.status === 'Active' && inMonth(c, repMonth))).sort((a, b) => a.business.localeCompare(b.business)), sent = cs.filter(c => reportFor(c.id, repMonth)?.status === 'Sent').length;
+  return top_('Reports', `<button class="btn" data-act="reportMonth" data-by="-1" aria-label="Month before">‹</button><b>${monthName(repMonth)}</b><button class="btn" data-act="reportMonth" data-by="1" aria-label="Next month" ${repMonth >= day().slice(0, 7) ? 'disabled' : ''}>›</button>`) +
+    (cs.length ? `<p class="mute num">${sent} of ${cs.length} sent</p>` : '') + `<div class="card wrap">${cs.length ? `<table><thead><tr><th>Client</th><th>Status</th><th></th></tr></thead><tbody>${cs.map(c => { const r = reportFor(c.id, repMonth); return `<tr><td>${esc(c.business)}</td><td>${r ? tag(r.status === 'Sent' ? 'Sent' : 'Started', r.status === 'Sent' ? 'good' : 'warn') : tag('Not started')}</td><td><button class="btn" data-act="openReport" data-id="${c.id}">${r ? 'Open' : 'Make report'}</button></td></tr>`; }).join('')}</tbody></table>` : empty('No active clients in this month.')}</div>`;
+}
+const num = v => v === '' || v === undefined || v === null || isNaN(v) ? null : Number(v);
+const showNum = (k, v) => num(v) === null ? '' : k === 'rating' ? num(v).toFixed(1) : num(v).toLocaleString('en-CA');
+function change(k, n) {
+  const a = num(n?.was), b = num(n?.now); if (a === null || b === null) return '';
+  const d = Math.round((b - a) * 10) / 10; if (!d) return 'Same';
+  return `<span style="color:var(--${d > 0 ? 'green' : 'red'})">${d > 0 ? '+' : '−'}${Math.abs(d).toLocaleString('en-CA')}${k !== 'rating' && a >= 10 ? ` (${Math.round(Math.abs(d) / a * 100)}%)` : ''}</span>`;
+}
+function reportEdit() {
+  const c = get('Clients', rep.clientId) || {}, ga = db.gaIds?.[rep.clientId] || '', act = (a, t, more = '') => `<button class="btn" data-act="${a}" data-id="${rep.id}" ${more}>${t}</button>`;
+  return top_(esc(c.business || 'Report'), `${tag(rep.status === 'Sent' ? 'Sent' : 'Draft', rep.status === 'Sent' ? 'good' : '')}<button class="btn" data-act="reportList" data-sure="Leave without saving?">Back to reports</button>`) + `<div class="split"><div class="stack noprint">
+    <section class="card"><h2>${monthName(rep.month)} numbers</h2>
+      <p class="small mute">Google numbers are on the client's Google profile under Performance. ${c.googleUrl ? `<a href="${safeUrl(c.googleUrl)}" target="_blank" rel="noopener">Open profile</a>` : ''}</p>
+      <div class="nums"><span></span><b>${monthName(monthBy(rep.month, -1), 1)}</b><b>${monthName(rep.month, 1)}</b>${NUMBERS.map(([k, t]) => `<span>${t}</span>${['was', 'now'].map(w => `<input type="number" min="0" ${k === 'rating' ? 'max="5" step="0.1"' : 'step="1"'} data-n="${k}.${w}" value="${esc(rep.numbers[k]?.[w] ?? '')}" aria-label="${t}, ${monthName(w === 'was' ? monthBy(rep.month, -1) : rep.month)}">`).join('')}`).join('')}</div>
+      <div class="row" style="margin-top:14px;flex-wrap:nowrap"><input id="gaId" inputmode="numeric" placeholder="Analytics property ID" aria-label="Google Analytics property ID" value="${esc(ga)}"><button class="btn" data-act="gaNumbers" style="flex:none">Get website numbers</button></div><p class="small mute" style="margin-bottom:0">The property ID is in Google Analytics, under Admin, then Property details.</p></section>
+    <section class="card"><div class="row" style="justify-content:space-between"><h2>What to say</h2><button class="btn" data-act="writeReport">Write it from the numbers</button></div><div class="fields" style="margin-bottom:0">${field('best', 'Best result', rep.best, 'area', 'full')}${field('done', 'What we did', rep.done, 'area', 'full')}${field('next', 'Next month', rep.next, 'area', 'full')}</div></section>
+    <section class="card"><div class="row"><button class="btn main" data-act="saveReport">Save report</button>${rep.id ? act('printReport', 'Print or save PDF') + (c.email ? `<a class="btn" style="text-decoration:none;color:inherit" href="${esc(reportMail(c))}">Write email</a>` : '') + (rep.status === 'Sent' ? act('reportStatus', 'Back to draft', 'data-status="Draft"') : act('reportStatus', 'Mark sent', 'data-status="Sent"')) + (owner() ? '<button class="btn danger" data-act="removeReport" data-id="' + rep.id + '" data-sure="Tap again to delete">Delete</button>' : '') : ''}</div></section></div>
+    <div class="sheet" id="sheet">${reportSheet()}</div></div>`;
+}
+function reportMail(c) {
+  return `mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent(`${c.business}: your ${monthName(rep.month)} report`)}&body=${encodeURIComponent(`Hi ${c.contact || c.business},\n\nYour ${monthName(rep.month)} report is attached. It's one page.${rep.best ? `\n\n${rep.best}` : ''}\n\nIf you have new photos or offers for this month, just reply with them.\n\nThank you,\n${iset().bizName}`)}`;
+}
+function reportSheet() {
+  const s = iset(), c = get('Clients', rep.clientId) || {}, rows = NUMBERS.filter(([k]) => num(rep.numbers[k]?.now) !== null), part = (t, v) => v ? `<h3 style="font-size:15px;margin:22px 0 4px">${t}</h3><div class="pre">${esc(v)}</div>` : '';
+  return `<div class="hd"><div>${imgUrl(s.logo) ? `<img src="${imgUrl(s.logo)}" alt="">` : ''}<b>${esc(s.bizName)}</b></div><div><h2>${monthName(rep.month)}</h2><b>${esc(c.business)}</b></div></div>
+    ${rep.best ? `<p class="pre" style="font-size:21px;line-height:1.3;font-weight:700;margin:30px 0 24px">${esc(rep.best)}</p>` : '<div style="height:26px"></div>'}
+    ${rows.length ? `<table class="num"><thead><tr><th>Your numbers</th><th class="r">${monthName(monthBy(rep.month, -1), 1)}</th><th class="r">${monthName(rep.month, 1)}</th><th class="r">Change</th></tr></thead><tbody>${rows.map(([k, t]) => `<tr><td>${t}</td><td class="r">${showNum(k, rep.numbers[k].was) || '–'}</td><td class="r"><b>${showNum(k, rep.numbers[k].now)}</b></td><td class="r">${change(k, rep.numbers[k]) || '–'}</td></tr>`).join('')}</tbody></table>` : '<p class="mute">Add this month\'s numbers and they show up here.</p>'}
+    ${part('What we did', rep.done)}${part('Next month', rep.next)}${s.email || s.phone ? `<p class="small mute" style="margin:28px 0 0">Questions? ${[s.email, s.phone].filter(Boolean).map(esc).join(' or ')}</p>` : ''}`;
+}
+/* Picks the biggest real gain and lists work the CRM has a record of. You can edit every word. */
+function writeReport() {
+  const says = {calls: (n, w) => `${n} taps on your Call button from Google, up from ${w}.`, directions: (n, w) => `${n} people asked Google for directions to you, up from ${w}.`, clicks: (n, w) => `${n} clicks to your website from Google, up from ${w}.`, visitors: (n, w) => `${n} people visited your website, up from ${w}.`, bookings: (n, w) => `${n} booking and contact clicks on your website, up from ${w}.`, reviews: (n, w) => `${n} new reviews, up from ${w}.`};
+  const ups = Object.keys(says).map(k => ({k, w: num(rep.numbers[k]?.was), n: num(rep.numbers[k]?.now)})).filter(x => x.w !== null && x.n > x.w).sort((a, b) => (b.n - b.w) / Math.max(b.w, 5) - (a.n - a.w) / Math.max(a.w, 5));
+  const had = NUMBERS.some(([k]) => num(rep.numbers[k]?.was) !== null && num(rep.numbers[k]?.now) !== null), first = NUMBERS.some(([k]) => num(rep.numbers[k]?.now) !== null);
+  const posts = db.Posts.filter(p => p.clientId === rep.clientId && p.status === 'Published' && p.publishedAt.startsWith(rep.month)).length, replies = db.Reviews.filter(r => r.clientId === rep.clientId && r.replied === 'yes' && r.date.startsWith(rep.month)).length;
+  const tasks = db.Tasks.filter(t => t.clientId === rep.clientId && t.status === 'Done' && (t.due || '').startsWith(rep.month)).map(t => t.title), many = (n, one, more) => n ? [`${n} ${n === 1 ? one : more}`] : [];
+  const text = {best: ups.length ? says[ups[0].k](showNum('', ups[0].n), showNum('', ups[0].w)) : had ? 'A steady month, with no big jumps in your numbers.' : first ? 'This is your starting point. Next month we compare against these numbers.' : '',
+    done: [...many(posts, 'social post published', 'social posts published'), ...many(replies, 'review answered', 'reviews answered'), ...tasks].join('\n')};
+  let filled = 0; for (const k of ['best', 'done']) if (!rep[k].trim() && text[k]) { rep[k] = text[k]; filled++; }
+  if (filled) rep.dirty = true; render();
+  toast(filled ? 'Written. Check it and add what comes next month.' : 'Nothing to add. Boxes with your own words are left alone.');
+}
+document.addEventListener('input', e => {
+  const d = e.target.dataset, v = e.target.value; if (page !== 'reports' || !rep || !(d.n || d.f)) return;
+  rep.dirty = true;
+  if (d.f) rep[d.f] = v; else { const [k, w] = d.n.split('.'); (rep.numbers[k] ||= {was: '', now: ''})[w] = v; }
+  $('#sheet').innerHTML = reportSheet();
+});
+
 /* ---------- reviews ---------- */
 function reviews() {
   const rs = [...db.Reviews].sort((a, b) => b.date.localeCompare(a.date));
@@ -849,11 +932,19 @@ const A = {
   viewClient(id) {
     const c = get('Clients', id), rs = db.Reviews.filter(r => r.clientId === id), ps = db.Posts.filter(p => p.clientId === id), ts = db.Tasks.filter(t => t.clientId === id && t.status !== 'Done');
     const line = (k, v) => v ? `<li><span class="mute">${k}</span><div style="text-align:right">${v}</div></li>` : '';
-    $('#dlg').innerHTML = `<div class="in"><div class="row"><h2>${esc(c.business)}</h2>${tag(c.status, statusKind(c.status))}</div><ul class="list">${line('Contact', esc(c.contact))}${line('Phone', c.phone && `<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>`)}${line('Email', c.email && `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`)}${line('Instagram', esc(c.instagram))}${line('Website', c.website && `<a href="${safeUrl(c.website)}" target="_blank" rel="noopener">${esc(c.website)}</a>`)}${line('Google', c.googleUrl && `<a href="${safeUrl(c.googleUrl)}" target="_blank" rel="noopener">Open profile</a>`)}${line('Services', esc(c.services))}${owner() ? line('Fees', `${money(c.monthly)} a month, ${money(c.setupFee)} setup`) : ''}${owner() && db.Invoices.some(i => i.clientId === id) ? line('Invoices', `${db.Invoices.filter(i => i.clientId === id && i.status !== 'Void').length} made, ${cash(sumOf(unpaid().filter(i => i.clientId === id)))} unpaid`) : ''}${owner() && db.Agreements.some(a => a.clientId === id) ? line('Agreement', db.Agreements.filter(a => a.clientId === id).map(a => `<button class="link" data-act="openAgreement" data-id="${a.id}">${esc(a.title)}</button> ${agrTag(a)}`).join('<br>')) : ''}${line('Client since', nice(c.startDate))}${line('Looked after by', esc(userName(c.assignedTo)))}${line('Reviews', rs.length ? `${avg(rs)} average from ${rs.length}` : 'None yet')}${line('Posts', `${ps.filter(p => p.status === 'Published').length} published, ${ps.filter(p => p.status !== 'Published').length} planned`)}${line('Open tasks', ts.length ? ts.map(t => esc(t.title)).join('<br>') : 'None')}${line('Notes', esc(c.notes))}</ul><div class="row" style="margin-top:16px"><button class="btn main" data-act="editClient" data-id="${id}">Edit</button>${owner() ? `<button class="btn" data-act="newInvoice" data-id="${id}">Create invoice</button><button class="btn" data-act="newAgreement" data-id="${id}">Create agreement</button>` : ''}<button class="btn" data-act="close">Close</button></div></div>`;
+    $('#dlg').innerHTML = `<div class="in"><div class="row"><h2>${esc(c.business)}</h2>${tag(c.status, statusKind(c.status))}</div><ul class="list">${line('Contact', esc(c.contact))}${line('Phone', c.phone && `<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>`)}${line('Email', c.email && `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`)}${line('Instagram', esc(c.instagram))}${line('Website', c.website && `<a href="${safeUrl(c.website)}" target="_blank" rel="noopener">${esc(c.website)}</a>`)}${line('Google', c.googleUrl && `<a href="${safeUrl(c.googleUrl)}" target="_blank" rel="noopener">Open profile</a>`)}${line('Services', esc(c.services))}${owner() ? line('Fees', `${money(c.monthly)} a month, ${money(c.setupFee)} setup`) : ''}${owner() && db.Invoices.some(i => i.clientId === id) ? line('Invoices', `${db.Invoices.filter(i => i.clientId === id && i.status !== 'Void').length} made, ${cash(sumOf(unpaid().filter(i => i.clientId === id)))} unpaid`) : ''}${owner() && db.Agreements.some(a => a.clientId === id) ? line('Agreement', db.Agreements.filter(a => a.clientId === id).map(a => `<button class="link" data-act="openAgreement" data-id="${a.id}">${esc(a.title)}</button> ${agrTag(a)}`).join('<br>')) : ''}${line('Client since', nice(c.startDate))}${line('Looked after by', esc(userName(c.assignedTo)))}${line('Reviews', rs.length ? `${avg(rs)} average from ${rs.length}` : 'None yet')}${line('Posts', `${ps.filter(p => p.status === 'Published').length} published, ${ps.filter(p => p.status !== 'Published').length} planned`)}${line('Open tasks', ts.length ? ts.map(t => esc(t.title)).join('<br>') : 'None')}${line('Notes', esc(c.notes))}</ul><div class="row" style="margin-top:16px"><button class="btn main" data-act="editClient" data-id="${id}">Edit</button>${owner() ? `<button class="btn" data-act="newInvoice" data-id="${id}">Create invoice</button><button class="btn" data-act="newAgreement" data-id="${id}">Create agreement</button>` : ''}${c.status === 'Active' ? `<button class="btn" data-act="clientReport" data-id="${id}">Monthly report</button>` : ''}<button class="btn" data-act="close">Close</button></div></div>`;
     $('#dlg').showModal();
   },
   newPost: () => postForm({}), editPost: id => { const p = get('Posts', id); ['Published', 'Publishing'].includes(p.status) ? A.go('posts') : postForm(p); },
   async publish(id, b) { if (!sure(b)) return; b.disabled = true; b.textContent = 'Posting…'; const p = await call('publish', {id}); merge('Posts', p); render(); toast(p.status === 'Published' ? 'Posted to Instagram' : 'Instagram did not accept it. See the post for why.'); },
+  clientReport(id) { if (db.oldReports) return toast(OLD_SCRIPT); $('#dlg').close(); openReport(id, lastMonth()); },
+  openReport(id, b) { openReport(id, b.dataset.month || repMonth || lastMonth()); }, reportMonth(id, b) { repMonth = monthBy(repMonth, Number(b.dataset.by)); render(); },
+  reportList(id, b) { if (rep?.dirty && !sure(b)) return; repMonth = rep?.month || repMonth; rep = null; render(); scrollTo(0, 0); }, writeReport: () => writeReport(),
+  async saveReport(id, b) { b.disabled = true; const {clientId, month, numbers, best, done, next, status} = rep, r = await call('save', {table: 'Reports', row: {...(rep.id && {id: rep.id}), clientId, month, numbers: JSON.stringify(numbers), best, done, next, status}}); merge('Reports', r); rep = readReport(r); render(); toast('Report saved'); },
+  async reportStatus(id, b) { if (rep.dirty) return toast('Save your changes first.'); b.disabled = true; const r = await call('save', {table: 'Reports', row: {id, status: b.dataset.status}}); merge('Reports', r); rep = readReport(r); render(); toast(r.status === 'Sent' ? 'Marked as sent' : 'Back to draft'); },
+  async removeReport(id, b) { if (!sure(b)) return; b.disabled = true; await del('Reports', id)(); rep = null; render(); toast('Deleted'); },
+  async gaNumbers(id, b) { const propertyId = $('#gaId').value.trim(); if (!propertyId) return toast('Add the Analytics property ID first.'); const at = rep; b.disabled = true; b.textContent = 'Getting…'; const r = await call('gaNumbers', {clientId: rep.clientId, month: rep.month, propertyId}); db.gaIds = {...db.gaIds, [at.clientId]: propertyId}; for (const k of ['visitors', 'bookings']) at.numbers[k] = {was: r.was[k], now: r.now[k]}; at.dirty = true; if (rep === at) render(); toast('Website numbers added'); },
+  printReport() { if (rep.dirty) return toast('Save the report first.'); const old = document.title; document.title = `${clientName(rep.clientId)} report ${rep.month}`; print(); document.title = old; },
   newAgreement(id) { if (db.oldAgreements) return toast(OLD_SCRIPT); if ($('#dlg').open) $('#dlg').close(); agr = blankAgreement(id); showAgreement(); },
   openAgreement(id) { if ($('#dlg').open) $('#dlg').close(); agr = readAgreement(get('Agreements', id)); showAgreement(); },
   copyAgreement(id) { agr = {...readAgreement(get('Agreements', id)), id: '', status: 'Draft', signOwner: null, signClient: null, dirty: true}; agr.values['Agreement Date'] = day(); showAgreement(); toast('Copied. Make your changes, then save.'); },
@@ -932,7 +1023,7 @@ function demoData() {
     Reviews: [{id:'r1', clientId:'c1', platform:'Google', reviewer:'Sam P.', rating:5, text:'Best gel set I have had in years.', date:day(-1), replied:'', reply:''}, {id:'r2', clientId:'c2', platform:'Google', reviewer:'Jo K.', rating:3, text:'Good cut, long wait.', date:day(-3), replied:'', reply:''}, {id:'r3', clientId:'c3', platform:'Google', reviewer:'Ana L.', rating:5, text:'So friendly and careful.', date:day(-6), replied:'yes', reply:'Thank you, Ana!'}],
     Tasks: [{id:'t1', title:'Take new photos', clientId:'c1', assignedTo:'u2', due:day(), status:'Open', notes:'', createdBy:'u1'}, {id:'t2', title:'Send proposal to Blush Beauty', clientId:'', assignedTo:'u1', due:day(), status:'Open', notes:'', createdBy:'u1'}, {id:'t3', title:'Fix opening hours on Google', clientId:'c2', assignedTo:'u2', due:day(-1), status:'Done', notes:'', createdBy:'u1'}],
     DailyLog: [{id:'d1', userId:'u2', date:day(-1), calls:12, messages:20, visits:3, notes:'Two shops asked for prices.'}, {id:'d2', userId:'u1', date:day(-2), calls:5, messages:10, visits:4, notes:'Met Tara at Blush Beauty.'}],
-    Accounts: [{id:'a1', name:'@demo_account', igId:'1', clientId:'', connected:true}], settings: {businessName:'Zellist Digital', monthlyGoal:'10000'}, Activity: [], Agreements: [], agreementTemplate: null, invoiceSettings: {nextNumber: 4, products: [{id:'s1', name:'Website setup', price:600}]},
+    Accounts: [{id:'a1', name:'@demo_account', igId:'1', clientId:'', connected:true}], settings: {businessName:'Zellist Digital', monthlyGoal:'10000'}, Activity: [], Reports: [], gaIds: {}, Agreements: [], agreementTemplate: null, invoiceSettings: {nextNumber: 4, products: [{id:'s1', name:'Website setup', price:600}]},
     Invoices: [['i1', 'INV-0001', 'c1', 'Maple Nail Studio', -40, -26, 250, 'Paid'], ['i2', 'INV-0002', 'c2', 'Northside Barbers', -20, -6, 150, 'Sent'], ['i3', 'INV-0003', 'c3', 'Lotus Brow Bar', -2, 12, 500, 'Sent']].map(([id, number, clientId, name, d, due, total, status]) => ({...base, id, number, clientId, billTo: JSON.stringify({name, email: 'hello@example.com', address: '123 Main St, Abbotsford, BC'}), date: day(d), due: day(due), items: JSON.stringify([{desc: 'Monthly service', qty: 1, price: total, taxes: []}]), discount: 0, notes: 'Thank you for your business!', currency: 'CAD', total, status, paidAt: status === 'Paid' ? day(-28) : ''}))
   };
 }
@@ -944,6 +1035,7 @@ async function demoApi(action, d) {
   if (!demoMe) return {ok: false, error: 'Please log in again.', signedOut: true};
   const staff = demoMe.role !== 'owner';
   if (/nvoice|greement|emplate/.test(action) && staff) return no('Only the owner can do that.');
+  if (action === 'gaNumbers') return ok({now: {visitors: '310', bookings: '24'}, was: {visitors: '240', bookings: '15'}});
   if (action === 'saveAgreement') { let r = demo.Agreements.find(a => a.id === d.id); if (!r) demo.Agreements.push(r = {id: 'n' + rid(), status: 'Draft', signClient: '', createdAt: day()}); Object.assign(r, {title: d.title, clientId: d.clientId, clientName: d.values['Client Business Name'] || '', values: JSON.stringify(d.values), sections: JSON.stringify(d.sections), signOwner: ''}); return ok(r); }
   if (action === 'signAgreement') { const r = demo.Agreements.find(a => a.id === d.id); r[d.who === 'owner' ? 'signOwner' : 'signClient'] = JSON.stringify({name: d.name, date: day(), img: d.img}); if (r.signOwner && r.signClient) r.status = 'Signed'; return ok(r); }
   if (action === 'agreementStatus') { const r = demo.Agreements.find(a => a.id === d.id); r.status = d.status; return ok(r); }
